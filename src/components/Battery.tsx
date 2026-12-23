@@ -7,6 +7,7 @@ import type { View } from './ChannelChart';
 import { Marks } from './Marks';
 import { Projected } from './Projected';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 export function Battery({ tracks, view, known, onChange }: { known: string[]; tracks: Track[]; view: View; onChange: (id: string, change: Partial<Track>) => void }) {
   const powered = tracks.filter((t) => t.battery);
@@ -21,7 +22,7 @@ export function Battery({ tracks, view, known, onChange }: { known: string[]; tr
           If you noted the battery percentage before and after the workout, type both below to see the use per hour and the projected battery life.
         </p>
       )}
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr>
@@ -54,7 +55,7 @@ export function Battery({ tracks, view, known, onChange }: { known: string[]; tr
             })}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
       <p className="muted note">
         Plain grey numbers come from the file, and what you type replaces them. For the next workout, note each device's battery just before and after.
         Levels are whole percents, so short workouts leave a lot of doubt, shown after ±. The first level and the last one it reports are used.

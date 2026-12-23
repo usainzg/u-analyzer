@@ -4,6 +4,7 @@ import { color, type Theme } from '../lib/palette';
 import type { Track } from '../lib/types';
 import { ticks } from './AccuracyByBattery';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 const W = 760, H = 260, LEFT = 46, RIGHT = 20, TOP = 14, BOTTOM = 42;
 const range = (p: Projection) => (p.high === null ? `${Math.round(p.low)} or more` : `${Math.round(p.low)} to ${Math.round(p.high)}`);
@@ -30,7 +31,7 @@ export function Projected({ tracks, theme }: { tracks: Track[]; theme: Theme }) 
         <label>Starting at <input className="level" type="number" min={1} max={100} value={start} onChange={(e) => setStart(e.target.value)} /> %</label>
         <label>Workout of <input className="level" type="number" min={0} max={1000} value={length} onChange={(e) => setLength(e.target.value)} /> hours</label>
       </div>
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr>
@@ -56,7 +57,7 @@ export function Projected({ tracks, theme }: { tracks: Track[]; theme: Theme }) 
             })}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
       <figure className="scatter projected">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Projected battery level over time, starting at ${from}%`}>
           {[0, 25, 50, 75, 100].map((v) => <g key={v}><line x1={LEFT} x2={W - RIGHT} y1={py(v)} y2={py(v)} className="grid" /><text x={LEFT - 8} y={py(v) + 4} textAnchor="end">{v}</text></g>)}

@@ -7,6 +7,7 @@ import { KINDS, SURROUNDINGS } from '../lib/sections';
 import type { WorkoutSummary } from '../lib/workouts';
 import { Averages } from './Averages';
 import { WeightEditor } from './ScoreCard';
+import { ResultTable } from './ResultTable';
 
 const FEW = 3;
 
@@ -55,7 +56,7 @@ export function Scoreboard({ workouts, weights, onWeights, onDevice }: { onDevic
           </select>
         </label>
       </div>
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr>
@@ -86,7 +87,7 @@ export function Scoreboard({ workouts, weights, onWeights, onDevice }: { onDevic
             ))}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
       <p className="muted note">
         Every workout counts the same. Devices tested on different routes are not directly comparable, so trust "against others" most: it
         compares typical error only between devices worn on the same workout, and negative is better.

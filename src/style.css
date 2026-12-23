@@ -56,6 +56,10 @@ td small { display: block; font-weight: 400; }
 .library h3 { margin: 0; font-size: 16px; }
 .library > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; }
+.copy { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; }
+.copy button { padding: 3px 8px; }
+.apart { margin: 0 0 12px; }
+.track .rename { font-size: 13px; padding: 0; text-align: left; }
 .warning { background: var(--note); border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
 .level { width: 74px; text-align: right; padding: 3px 6px !important; }
 .score { font-size: 17px; }

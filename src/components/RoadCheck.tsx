@@ -5,6 +5,7 @@ import type { Route } from '../lib/route';
 import type { Track } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 /** Kept while moving between tabs, so the same area is not asked for twice. */
 let kept: { area: string; roads: LatLon[][] } | null = null;
@@ -41,7 +42,7 @@ export function RoadCheck({ tracks, route, view }: { tracks: Track[]; route: Rou
       <header><h2>Road-snapping check <small>a hint, not proof</small></h2></header>
       <p className="note">Some devices pull the track onto the mapped road. This looks for tracks that sit on a road's middle line more neatly than anyone moves.</p>
       {roads && <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead><tr>
               <th scope="col">Device</th><th scope="col">Near a road<small>km</small></th><th scope="col">On its middle line<small>of that</small></th>
@@ -56,7 +57,7 @@ export function RoadCheck({ tracks, route, view }: { tracks: Track[]; route: Rou
               </tr>
             ))}</tbody>
           </table>
-        </div>
+        </ResultTable>
         <p className="muted note">
           On the line means within 1 m for 100 m or more. "Worth a look" also needs {route ? 'those positions to be off the known route' : 'other devices to disagree'}; look at the stretch on an
           aerial photo. "No sign of it" does not rule it out: a device's own map can place roads a few metres differently, and paths and trails are not checked, because people

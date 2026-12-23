@@ -7,6 +7,7 @@ import type { Laps } from '../lib/laps';
 import type { Track } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 const SHOWN = 6;
 
@@ -20,7 +21,7 @@ export function Corners({ tracks, route, laps, view, at }: { tracks: Track[]; ro
     <section className="card">
       <header><h2>Corners <small>{corners.length} sharp {corners.length === 1 ? 'turn' : 'turns'} on the route, whole workout</small></h2></header>
       {!corners.length ? <p className="muted note">This route has no turns of 60° or more. Switchbacks and street corners separate devices best.</p> : <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead><tr>
               <th scope="col">Device</th><th scope="col">In corners<small>typical error, m</small></th><th scope="col">Elsewhere<small>typical error, m</small></th>
@@ -34,7 +35,7 @@ export function Corners({ tracks, route, laps, view, at }: { tracks: Track[]; ro
               </tr>
             ))}</tbody>
           </table>
-        </div>
+        </ResultTable>
         {worst.length > 0 && <>
           <h3>Worst corners</h3>
           <ol className="spots">{worst.map((p) => (

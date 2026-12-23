@@ -9,6 +9,7 @@ import type { Track } from '../lib/types';
 import { ChannelChart, type View } from './ChannelChart';
 import { Chart } from './Chart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 interface Props {
   tracks: Track[]; view: View; onToggle: (id: string) => void;
@@ -39,7 +40,7 @@ export function HeartRate({ tracks, view, onToggle, slot, onSlot }: Props) {
       </div>
       {!reference ? <p>Choose which recording to trust, ideally one from a chest strap. No file here says it had a heart rate sensor paired.</p>
         : !others.length ? <p>Add a second recording with heart rate to compare it with {named(reference)}.</p> : <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead>
               <tr>
@@ -69,7 +70,7 @@ export function HeartRate({ tracks, view, onToggle, slot, onSlot }: Props) {
               })}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
         {others.map((t) => {
           const locked = results.get(t)?.cadence ?? 0;
           return locked > 0 && (

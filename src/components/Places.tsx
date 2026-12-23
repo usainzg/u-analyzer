@@ -8,6 +8,7 @@ import type { Route } from '../lib/route';
 import type { Track, Values } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 interface Props {
   tracks: Track[];
@@ -70,7 +71,7 @@ export function Places({ tracks, errors, reference, route, view, places, onPlace
                   {drawing.route && <path d={drawing.route} className="known" />}
                   {drawing.lines.map((l) => <path key={l.slot} d={l.path} stroke={color(l.slot, view.theme)} strokeDasharray={dashed(l.slot) ? '5 3' : undefined} />)}
                 </svg>
-                <div className="scroll">
+                <ResultTable>
                   <table>
                     <thead><tr><th scope="col">Device</th><th scope="col">Typical<small>m off</small></th><th scope="col">Furthest<small>m off</small></th><th scope="col">Without signal<small>while moving</small></th></tr></thead>
                     <tbody>
@@ -87,7 +88,7 @@ export function Places({ tracks, errors, reference, route, view, places, onPlace
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ResultTable>
               </div>
               <textarea aria-label={`Verdict for ${p.name || 'this place'}`} placeholder="Your verdict for this workout" rows={2} maxLength={MAX_VERDICT} value={verdicts[p.id] ?? ''} onChange={(e) => onVerdict(p.id, e.target.value)} />
               <div className="actions">

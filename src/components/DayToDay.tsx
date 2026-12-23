@@ -7,6 +7,7 @@ import type { Route } from '../lib/route';
 import { timeBounds } from '../lib/series';
 import { loadWorkout, type WorkoutSummary } from '../lib/workouts';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 const TrackMap = lazy(() => import('./TrackMap'));
 
@@ -86,7 +87,7 @@ export function DayToDay({ workouts, theme }: { workouts: WorkoutSummary[]; them
         <p>{result.problem ? `These days could not be compared: ${result.problem}` : 'Fewer than two of these days have enough positions on the route.'}</p>
       ) : <>
         <p>{explain(data)}</p>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead>
               <tr>
@@ -109,7 +110,7 @@ export function DayToDay({ workouts, theme }: { workouts: WorkoutSummary[]; them
               ))}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
         <p className="muted note">
           Travel to and from the route is left out.{group.entries.length > MAX_DAYS && ` Showing the newest ${MAX_DAYS} of ${group.entries.length}.`}
         </p>

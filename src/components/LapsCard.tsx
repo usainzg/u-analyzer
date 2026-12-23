@@ -6,6 +6,7 @@ import { repeatabilityOf } from '../lib/routeResult';
 import type { Track, Values } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 interface Props {
   tracks: Track[];
@@ -39,7 +40,7 @@ export function LapsCard({ tracks, errors, found, view, chosenLine, placing, onP
       {laps.length < 2 ? (
         <p className="muted">{laps.length ? 'Only one full lap was found here.' : 'No repeated laps were found.'} With two or more laps of the same loop, this shows whether each device draws the same path every time.</p>
       ) : <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead>
               <tr>
@@ -62,14 +63,14 @@ export function LapsCard({ tracks, errors, found, view, chosenLine, placing, onP
               ))}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
         <p className="muted note">
           Part of the variation is you taking a slightly different line each lap. Every device shares that, so compare devices with each other.
           {found!.skipped > 0 && ` ${found!.skipped} ${found!.skipped === 1 ? 'round was' : 'rounds were'} left out for an unusual length${laps.length === MAX_LAPS ? ' or for being past the limit' : ''}.`}
         </p>
         <details>
           <summary>Lap by lap</summary>
-          <div className="scroll">
+          <ResultTable>
             <table>
               <thead><tr><th scope="col">Lap</th><th scope="col">Time</th>{tracks.map((t) => <th scope="col" key={t.id}>{t.name}<small>length, typical error</small></th>)}</tr></thead>
               <tbody>
@@ -84,7 +85,7 @@ export function LapsCard({ tracks, errors, found, view, chosenLine, placing, onP
                 ))}
               </tbody>
             </table>
-          </div>
+          </ResultTable>
         </details>
       </>}
     </section>
