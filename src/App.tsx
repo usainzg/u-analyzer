@@ -21,7 +21,7 @@ import { NO_NOTES } from './lib/conditions';
 import { download, safeFileName, toCsv } from './lib/exporting';
 import { day } from './lib/format';
 import { MAX_TRACKS, type Theme } from './lib/palette';
-import { readTrack } from './lib/readTrack';
+import { readTrack, unlike } from './lib/readTrack';
 import { isFootSport } from './lib/recording';
 import type { LatLon } from './lib/gps';
 import { loadPlaces, mergePlaces, placesNear, savePlaces, type Place } from './lib/places';
@@ -250,7 +250,7 @@ export function App() {
         const used = new Set(next.map((t) => t.slot));
         let slot = 0;
         while (used.has(slot)) slot++;
-        next.push({ ...track, slot });
+        next.push({ ...track, slot, name: unlike(track.name, next.map((t) => t.name)) });
       }
       return next;
     });
