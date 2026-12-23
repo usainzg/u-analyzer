@@ -1,0 +1,116 @@
+import { MAX_TRACKS } from './palette';
+import { CHANNELS, type Track } from './types';
+
+export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly'>;
+export interface SavedFile { fileName: string; data: Blob; settings: TrackSettings }
+export interface Workout {
+  id: string;
+  name: string;
+  /** Unix milliseconds. */
+  savedAt: number;
+  /** Unix seconds at which the recording began. */
+  start: number;
+  smoothing: number;
+  files: SavedFile[];
+}
+export type WorkoutSummary = Omit<Workout, 'files' | 'smoothing'> & { devices: string[] };
+
+/** Original files are stored, not the parsed data, so later improvements to the readers apply to old workouts. */
+export function toWorkout(id: string, name: string, smoothing: number, tracks: Track[]): Workout {
+  return {
+    id, name, smoothing, savedAt: Date.now(),
+    start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
+    files: tracks.map((t) => ({
+      fileName: t.fileName, data: t.source,
+      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly },
+    })),
+  };
+}
+
+// ---- Browser storage ----
+
+let opening: Promise<IDBDatabase> | undefined;
+
+function database(): Promise<IDBDatabase> {
+  opening ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open('plumbline', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('workouts', { keyPath: 'id' });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => { opening = undefined; reject(request.error); };
+  });
+  return opening;
+}
+
+async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('workouts', mode);
+    const request = action(transaction.objectStore('workouts'));
+    // Wait for the whole transaction: a full disk fails after the request itself succeeds.
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onerror = transaction.onabort = () => reject(transaction.error ?? request.error);
+  });
+}
+
+export const saveWorkout = (w: Workout) => run('readwrite', (s) => s.put(w));
+export const loadWorkout = (id: string) => run('readonly', (s) => s.get(id) as IDBRequest<Workout | undefined>);
+export const deleteWorkout = (id: string) => run('readwrite', (s) => s.delete(id));
+export async function listWorkouts(): Promise<WorkoutSummary[]> {
+  const all = await run('readonly', (s) => s.getAll() as IDBRequest<Workout[]>);
+  return all
+    .map(({ id, name, savedAt, start, files }) => ({ id, name, savedAt, start, devices: files.map((f) => f.settings.name) }))
+    .sort((a, b) => b.start - a.start);
+}
+
+// ---- One-file backup, for moving a workout to another browser or person ----
+
+const FORMAT = 'plumbline-workout';
+
+function base64(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+export async function packWorkout(w: Workout): Promise<string> {
+  const files = await Promise.all(w.files.map(async (f) => ({
+    fileName: f.fileName, settings: f.settings, data: base64(new Uint8Array(await f.data.arrayBuffer())),
+  })));
+  return JSON.stringify({ format: FORMAT, version: 1, name: w.name, start: w.start, smoothing: w.smoothing, files });
+}
+
+const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback);
+const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0);
+
+/** Backups may come from someone else, so every field is checked rather than trusted. */
+export function unpackWorkout(source: string): Workout {
+  const bad = () => new Error('This is not a Plumbline workout file, or it is damaged.');
+  let raw: Record<string, unknown>;
+  try { raw = JSON.parse(source); } catch { throw bad(); }
+  if (raw?.format !== FORMAT || !Array.isArray(raw.files) || !raw.files.length) throw bad();
+  if (raw.version !== 1) throw new Error('This workout was saved by a newer version of Plumbline.');
+  const slots = new Set<number>();
+  const files = raw.files.slice(0, MAX_TRACKS).map((f: Record<string, unknown>): SavedFile => {
+    if (typeof f?.data !== 'string') throw bad();
+    let data: Blob;
+    try { data = new Blob([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))]); } catch { throw bad(); }
+    const s = (f.settings ?? {}) as Record<string, unknown>;
+    let slot = whole(s.slot);
+    if (slot < 0 || slot >= MAX_TRACKS || slots.has(slot)) for (slot = 0; slots.has(slot);) slot++;
+    slots.add(slot);
+    const fileName = text(f.fileName, 'recording');
+    return {
+      fileName, data,
+      settings: {
+        name: text(s.name, fileName), slot, offset: whole(s.offset), leftOnly: s.leftOnly === true,
+        hidden: [...CHANNELS, 'map' as const].filter((c) => Array.isArray(s.hidden) && s.hidden.includes(c)),
+      },
+    };
+  });
+  return {
+    id: crypto.randomUUID(), name: text(raw.name, 'Imported workout'), savedAt: Date.now(),
+    start: whole(raw.start), smoothing: Math.min(60, Math.max(0, whole(raw.smoothing))), files,
+  };
+}
+
+export const isPacked = (start: string) => start.trimStart().startsWith(`{"format":"${FORMAT}"`);

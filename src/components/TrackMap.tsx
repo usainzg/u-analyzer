@@ -122,12 +122,17 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle }: Pro
 
   // Follow the charts: frame whatever section is selected.
   const members = tracks.map((t) => t.id).join();
+  const framed = useRef(false);
   useEffect(() => {
     const m = map.current;
     if (!m) return;
     const box = new LngLatBounds();
     for (const t of live.current.visible) for (const line of pathWithin(t, from, to)) for (const p of line) box.extend(p);
-    if (!box.isEmpty()) m.fitBounds(box, { padding: 36, maxZoom: 18, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 });
+    if (box.isEmpty()) return;
+    // Jump the first time: the map cancels animations while it settles to its size, leaving the whole world in view.
+    const still = !framed.current || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    framed.current = true;
+    m.fitBounds(box, { padding: 36, maxZoom: 18, duration: still ? 0 : 400 });
   }, [from, to, members]);
 
   return (

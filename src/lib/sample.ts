@@ -32,6 +32,11 @@ export function sampleFiles(): File[] {
     const write = (kind: number, message: object) => encoder.onMesg(kind as never, message as never);
     const semicircles = (degrees: number) => Math.round((degrees * 2 ** 31) / 180);
     write(Profile.MesgNum.FILE_ID, { type: 'activity', manufacturer: 'development', timeCreated: new Date(start) });
+    const sensor = (deviceIndex: number, antplusDeviceType: number, antDeviceNumber: number) =>
+      write(Profile.MesgNum.DEVICE_INFO, { timestamp: new Date(start), deviceIndex, sourceType: 'antplus', deviceType: antplusDeviceType, antDeviceNumber, manufacturer: 'development' });
+    sensor(1, 120, 1234);
+    sensor(2, 11, 5678);
+    for (let i = 0; i < n; i += 300) write(Profile.MesgNum.BATTERY, { timestamp: new Date(start + i * 1000), capacity: 91 - Math.floor(i / 450) });
     truth.forEach((t, i) => write(Profile.MesgNum.RECORD, {
       timestamp: new Date(start + i * 1000), heartRate: Math.round(t.h), power: Math.round(t.p), cadence: Math.round(t.c),
       // Top bit set: the percentage below it is the right leg's share.

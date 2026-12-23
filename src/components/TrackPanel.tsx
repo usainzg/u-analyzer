@@ -1,5 +1,6 @@
 import { clock, day, duration, signed } from '../lib/format';
 import type { Theme } from '../lib/palette';
+import { KIND_LABEL, type SensorNames } from '../lib/sensors';
 import type { OffsetSuggestion } from '../lib/suggestOffset';
 import { CHANNEL_INFO, type Track } from '../lib/types';
 import { Swatch } from './Swatch';
@@ -10,10 +11,13 @@ interface Props {
   theme: Theme;
   suggestion: OffsetSuggestion | null | undefined;
   onChange: (patch: Partial<Track>) => void;
-  onRemove: () => void;
+  /** Missing for the last recording: a workout needs at least one. */
+  onRemove?: () => void;
+  sensorNames: SensorNames;
+  onNameSensor: (key: string, name: string) => void;
 }
 
-export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemove }: Props) {
+export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemove, sensorNames, onNameSensor }: Props) {
   const start = track.time[0];
   const length = track.time[track.time.length - 1] - start;
   const setOffset = (n: number) => Number.isFinite(n) && onChange({ offset: Math.round(n) });
@@ -22,7 +26,7 @@ export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemo
       <div className="track-name">
         <Swatch slot={track.slot} theme={theme} />
         <input aria-label="Device name" value={track.name} onChange={(e) => onChange({ name: e.target.value })} />
-        <button className="quiet" onClick={onRemove} aria-label={`Remove ${track.name}`} title="Remove">✕</button>
+        {onRemove && <button className="quiet" onClick={onRemove} aria-label={`Remove ${track.name}`} title="Remove">✕</button>}
       </div>
       <p className="muted" title={track.fileName}>
         {[track.format, track.device].filter(Boolean).join(' · ')}<br />
@@ -40,6 +44,18 @@ export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemo
           <input type="checkbox" checked={track.leftOnly} onChange={(e) => onChange({ leftOnly: e.target.checked })} />
           Left-only power meter
         </label>
+      )}
+      {track.sensors.length > 0 && (
+        <details>
+          <summary>Sensors ({track.sensors.length})</summary>
+          {track.sensors.map((s) => (
+            <label key={s.key} className="sensor">
+              <span>{KIND_LABEL[s.kind]} <small className="muted">{s.detail}</small></span>
+              <input placeholder="Give it a name" value={sensorNames[s.key] ?? ''} onChange={(e) => onNameSensor(s.key, e.target.value)} />
+            </label>
+          ))}
+          <p className="muted">Names are remembered for every file that uses the same sensor.</p>
+        </details>
       )}
       {!isFirst && suggestion && suggestion.offset !== track.offset && (
         <div className="suggestion">

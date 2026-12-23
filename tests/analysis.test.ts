@@ -5,7 +5,7 @@ import type { Track } from '../src/lib/types';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const track = (time: number[], power: (number | null)[], extra: Partial<Track> = {}): Track => ({
-  id: 'x', fileName: 'x', name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, format: 'FIT', device: null,
+  id: 'x', fileName: 'x', source: new Blob(), sensors: [], battery: null, name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, format: 'FIT', device: null,
   sport: null, time, channels: { power }, positions: time.map(() => null), ...extra,
 });
 const ALL: [number, number] = [0, 1e6];

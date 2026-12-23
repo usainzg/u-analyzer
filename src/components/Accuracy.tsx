@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { agreement, curveDurations, differenceData, dropouts, pairs, powerCurve, MIN_PAIRS } from '../lib/analysis';
 import { clock, duration, signedValue } from '../lib/format';
+import { lineName } from '../lib/sensors';
 import type { ChartData } from '../lib/series';
 import { CHANNEL_INFO, CHANNELS, type Channel, type Track } from '../lib/types';
 import { AgreementPlot } from './AgreementPlot';
@@ -29,6 +30,7 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
   const others = useMemo(() => able.filter((t) => t !== reference), [able, reference]);
   const focus = others.find((t) => t.id === focusId) ?? others[0];
   const [from, to] = view.range;
+  const named = (t: Track, c: Channel = channel) => lineName(t, c, view.sensorNames);
 
   const rows = useMemo(() => others.map((track) => {
     const data = pairs(reference, track, channel, [from, to]);
@@ -67,7 +69,7 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
           </label>
           <label>Reference
             <select value={reference.id} onChange={(e) => setReferenceId(e.target.value)}>
-              {able.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {able.map((t) => <option key={t.id} value={t.id}>{named(t)}</option>)}
             </select>
           </label>
         </div>
@@ -87,7 +89,7 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
             <tbody>
               {rows.map(({ track, stats, missing, data }) => (
                 <tr key={track.id}>
-                  <th scope="row"><Swatch slot={track.slot} theme={view.theme} /> {track.name}</th>
+                  <th scope="row"><Swatch slot={track.slot} theme={view.theme} /> {named(track)}</th>
                   {stats ? <>
                     <td>{signedValue(stats.bias, fine)}{stats.biasPercent !== null && channel !== 'elevation' && ` (${signedValue(stats.biasPercent, 1)}%)`}</td>
                     <td>{stats.meanAbsoluteError.toFixed(fine)}</td>
@@ -105,8 +107,8 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
       </section>
 
       <Chart {...view} title={`${label} difference`} unit={unit} data={difference} includeZero
-        note={`Each device minus ${reference.name}. Zero means they agree.`}
-        lines={others.map((t) => ({ id: t.id, name: t.name, slot: t.slot, hidden: hiddenDiff.includes(t.id) }))}
+        note={`Each device minus ${named(reference)}. Zero means they agree.`}
+        lines={others.map((t) => ({ id: t.id, name: named(t), slot: t.slot, hidden: hiddenDiff.includes(t.id) }))}
         format={(v) => (v === null || v === undefined ? '–' : signedValue(v, digits))} onToggle={toggleDiff} />
 
       <section className="card">
@@ -114,12 +116,12 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
         <div className="pickers">
           <label>Device
             <select value={focus.id} onChange={(e) => setFocusId(e.target.value)}>
-              {others.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {others.map((t) => <option key={t.id} value={t.id}>{named(t)}</option>)}
             </select>
           </label>
         </div>
         {focused.stats
-          ? <AgreementPlot data={focused.data} slot={focus.slot} theme={view.theme} unit={unit} digits={fine} describe={at} />
+          ? <AgreementPlot title={`${label}: ${named(focus)} minus ${named(reference)}`} data={focused.data} slot={focus.slot} theme={view.theme} unit={unit} digits={fine} describe={at} />
           : <p className="muted">There are too few shared seconds in this section.</p>}
       </section>
 
@@ -127,7 +129,7 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
         <Chart {...view} kind="duration" range={[0, curve[0][curve[0].length - 1]]} onRange={undefined}
           title={curveChannel === 'power' ? 'Power curve' : `${CHANNEL_INFO[curveChannel].label} curve`} unit="W" data={curve}
           note="Highest average power held for each duration. Missing data counts as zero."
-          lines={powered.map((t) => ({ id: t.id, name: t.name, slot: t.slot, hidden: hiddenCurve.includes(t.id) }))}
+          lines={powered.map((t) => ({ id: t.id, name: named(t, curveChannel), slot: t.slot, hidden: hiddenCurve.includes(t.id) }))}
           format={(v) => (v === null || v === undefined ? '–' : v.toFixed(0))} onToggle={toggleCurve} />
       )}
     </>

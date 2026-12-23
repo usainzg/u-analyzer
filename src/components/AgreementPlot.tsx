@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { agreement, type Pair } from '../lib/analysis';
+import { chartPicture, download, safeFileName } from '../lib/exporting';
 import { signedValue } from '../lib/format';
 import { CHROME, color, type Theme } from '../lib/palette';
 
@@ -14,10 +15,10 @@ function ticks(min: number, max: number, wanted: number): number[] {
   return out;
 }
 
-interface Props { data: Pair[]; slot: number; theme: Theme; unit: string; digits: number; describe: (time: number) => string }
+interface Props { title: string; data: Pair[]; slot: number; theme: Theme; unit: string; digits: number; describe: (time: number) => string }
 
 /** Bland–Altman plot: does the error change with the size of the value? */
-export function AgreementPlot({ data, slot, theme, unit, digits, describe }: Props) {
+export function AgreementPlot({ title, data, slot, theme, unit, digits, describe }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<Pair | null>(null);
@@ -99,6 +100,10 @@ export function AgreementPlot({ data, slot, theme, unit, digits, describe }: Pro
 
   return (
     <>
+      <button className="quiet picture" onClick={async () => {
+        const picture = await chartPicture(canvas.current!, width, `${title} (${unit})`, [], theme === 'dark');
+        if (picture) download(picture, `${safeFileName(title)}.png`);
+      }}>Save image</button>
       <p className="readout" aria-live="off">
         {hover
           ? <>{describe(hover.time)}: <strong>{hover.value.toFixed(digits)}</strong> against {hover.reference.toFixed(digits)} {unit} (<strong>{signedValue(hover.value - hover.reference, digits)}</strong>)</>

@@ -11,7 +11,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 /** Sort samples, merge those sharing a second, and drop channels that hold no data. */
 export function buildRecording(
   samples: Sample[],
-  meta: Pick<Recording, 'format' | 'device' | 'sport'>,
+  meta: Pick<Recording, 'format' | 'device' | 'sport'> & Partial<Pick<Recording, 'sensors' | 'battery'>>,
 ): Recording {
   const bySecond = new Map<number, Sample>();
   for (const s of samples) {
@@ -35,6 +35,8 @@ export function buildRecording(
   if (channels.cadence && isFootSport(meta.sport)) channels.cadence = toStepsPerMinute(channels.cadence);
 
   return {
+    sensors: [],
+    battery: null,
     ...meta,
     time: rows.map((r) => r.time),
     channels,

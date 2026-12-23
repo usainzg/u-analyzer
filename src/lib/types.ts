@@ -4,6 +4,16 @@ export type Channel = (typeof CHANNELS)[number];
 /** null means the device recorded no value at that moment. */
 export type Values = (number | null)[];
 
+export type SensorKind = 'heartRate' | 'power' | 'cadence' | 'speed' | 'speedCadence' | 'foot' | 'trainer';
+
+export interface Sensor {
+  /** Identifies the physical sensor, so its name carries over to other files. */
+  key: string;
+  kind: SensorKind;
+  /** What the file says about it, such as "Garmin 12345". */
+  detail: string;
+}
+
 /** One device's recording. Values are exactly what the file contained (after unit conversion). */
 export interface Recording {
   format: 'FIT' | 'TCX' | 'GPX';
@@ -13,12 +23,17 @@ export interface Recording {
   time: number[];
   channels: Partial<Record<Channel, Values>>;
   /** Kept for the map; one entry per time. */
+  sensors: Sensor[];
+  /** Battery percentage reports, if the device writes them. */
+  battery: { time: number[]; level: number[] } | null;
   positions: ([lat: number, lon: number] | null)[];
 }
 
 export interface Track extends Recording {
   id: string;
   fileName: string;
+  /** The original file, untouched. */
+  source: Blob;
   name: string;
   /** Fixed for the life of the track, so hiding others never recolours it. */
   slot: number;

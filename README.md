@@ -11,6 +11,8 @@ Compare recordings of one workout from several devices. Files are read in the br
 - `src/lib/series.ts`: time alignment, gap handling and smoothing
 - `src/lib/suggestOffset.ts`: finds clock differences by matching signals
 - `src/lib/analysis.ts`: agreement statistics, dropouts and power curve
+- `src/lib/workouts.ts`: saved workouts (browser storage) and one-file backups
+- `src/lib/sensors.ts`, `battery.ts`, `exporting.ts`: sensor names, battery use, CSV and images
 - `src/lib/geo.ts`: GPS paths and positions
 - `src/components/`: charts, device panel and summary table
 

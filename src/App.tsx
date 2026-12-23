@@ -1,24 +1,45 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Accuracy } from './components/Accuracy';
+import { BatteryChart } from './components/BatteryChart';
 import { ChannelChart, type View } from './components/ChannelChart';
 import type { Range } from './components/Chart';
+import { Library } from './components/Library';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
 import { withLegs } from './lib/analysis';
+import { download, safeFileName, toCsv } from './lib/exporting';
 import { day } from './lib/format';
 import { MAX_TRACKS, type Theme } from './lib/palette';
 import { parseFile } from './lib/parseFile';
 import { isFootSport } from './lib/recording';
 import { sampleFiles } from './lib/sample';
+import { loadSensorNames, saveSensorNames } from './lib/sensors';
 import { timeBounds } from './lib/series';
 import { suggestOffset, type OffsetSuggestion } from './lib/suggestOffset';
 import { CHANNELS, type Channel, type Track } from './lib/types';
+import {
+  deleteWorkout, isPacked, listWorkouts, loadWorkout, packWorkout, saveWorkout, toWorkout, unpackWorkout,
+  type TrackSettings, type Workout, type WorkoutSummary,
+} from './lib/workouts';
 
 // The map library is large, so load it only when a recording has GPS.
 const TrackMap = lazy(() => import('./components/TrackMap'));
 
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+const message = (e: unknown) => (e instanceof Error ? e.message : 'could not be read.');
+
+async function readTrack(source: Blob, fileName: string, settings?: TrackSettings): Promise<Track> {
+  const recording = await parseFile(source);
+  return {
+    ...recording, id: crypto.randomUUID(), fileName, source,
+    ...(settings ?? {
+      name: fileName.replace(/\.gz$/i, '').replace(/\.(fit|tcx|gpx|xml)$/i, ''),
+      slot: -1, offset: 0, hidden: [], leftOnly: false,
+    }),
+  };
+}
+
 const pairKey = (a: Track, b: Track) => `${a.id}>${b.id}`;
 
 export function App() {
@@ -35,26 +56,94 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(systemTheme);
   /** Offsets relative to the first track, so they stay right when that track is shifted. */
   const [matches, setMatches] = useState<Record<string, OffsetSuggestion | null>>({});
+  const [workoutId, setWorkoutId] = useState('');
+  const [workoutName, setWorkoutName] = useState('');
+  const [isSample, setIsSample] = useState(false);
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'failed'>('saved');
+  const [library, setLibrary] = useState<WorkoutSummary[]>([]);
+  const [sensorNames, setSensorNames] = useState(loadSensorNames);
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
-  const addFiles = useCallback(async (files: File[]) => {
+  const refreshLibrary = useCallback(() => listWorkouts().then(setLibrary, () => setLibrary([])), []);
+  useEffect(() => { void refreshLibrary(); }, [refreshLibrary]);
+
+  const show = useCallback((w: Workout, opened: Track[]) => {
+    setTracks(opened);
+    setWorkoutId(w.id);
+    setWorkoutName(w.name);
+    setSmoothing(w.smoothing);
+    setIsSample(false);
+    setZoom(null);
+    setPace(null);
+    setTab('overlay');
+  }, []);
+
+  /** Opens all of a workout or none of it, so a file that fails to load is never lost from the saved copy. */
+  const openWorkout = useCallback(async (w: Workout) => {
+    show(w, await Promise.all(w.files.map((f) => readTrack(f.data, f.fileName, f.settings))));
+  }, [show]);
+
+  const persist = useCallback(async () => {
+    if (!stored.length || isSample) return;
+    setSaveState('saving');
+    try {
+      await saveWorkout(toWorkout(workoutId, workoutName, smoothing, stored));
+      setSaveState('saved');
+    } catch {
+      setSaveState('failed');
+    }
+  }, [stored, isSample, workoutId, workoutName, smoothing]);
+  useEffect(() => {
+    const timer = setTimeout(() => void persist(), 400);
+    return () => clearTimeout(timer);
+  }, [persist]);
+
+  const goHome = async () => {
+    await persist();
+    setTracks([]);
+    setZoom(null);
+    setProblems([]);
+    await refreshLibrary();
+  };
+
+  const nameSensor = (key: string, name: string) => {
+    const next = { ...sensorNames, [key]: name };
+    setSensorNames(next);
+    saveSensorNames(next);
+  };
+
+  const addFiles = useCallback(async (files: File[], sample = false) => {
     if (!files.length) return;
     setBusy(true);
     const errors: string[] = [];
     const added: Track[] = [];
     for (const file of files) {
       try {
-        const recording = await parseFile(file);
-        added.push({
-          ...recording, id: crypto.randomUUID(), fileName: file.name, slot: -1, offset: 0, hidden: [], leftOnly: false,
-          name: file.name.replace(/\.gz$/i, '').replace(/\.(fit|tcx|gpx|xml)$/i, ''),
-        });
+        if (isPacked(await file.slice(0, 64).text())) {
+          await persist();
+          const workout = unpackWorkout(await file.text());
+          await openWorkout(workout);
+          setProblems([]);
+          setBusy(false);
+          return;
+        }
+        added.push(await readTrack(file, file.name));
       } catch (e) {
-        errors.push(`${file.name}: ${e instanceof Error ? e.message : 'could not be read.'}`);
+        errors.push(`${file.name}: ${message(e)}`);
       }
     }
+    if (added.length && !stored.length) {
+      const sport = added.find((t) => t.sport)?.sport;
+      const label = sport ? sport.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase() : 'workout';
+      setWorkoutId(crypto.randomUUID());
+      setWorkoutName(sample ? 'Simulated ride' : `${label[0].toUpperCase()}${label.slice(1)}, ${day(added[0].time[0])}`);
+      setIsSample(sample);
+      setSmoothing(0);
+      setPace(null);
+      setTab('overlay');
+    } else if (added.length && !sample) setIsSample(false);
     setTracks((current) => {
       const next = [...current];
       for (const track of added) {
@@ -68,7 +157,7 @@ export function App() {
     });
     setProblems(errors);
     setBusy(false);
-  }, []);
+  }, [stored.length, persist, openWorkout]);
 
   useEffect(() => {
     const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
@@ -132,7 +221,33 @@ export function App() {
     patch(id, { hidden: hidden.includes(item) ? hidden.filter((h) => h !== item) : [...hidden, item] });
   };
   const located = useMemo(() => tracks.filter((t) => t.positions.some(Boolean)), [tracks]);
-  const view: View = { range, origin: bounds[0], elapsed, pace, smoothing, theme, onRange: changeZoom };
+  const view: View = { range, origin: bounds[0], elapsed, pace, smoothing, theme, sensorNames, onRange: changeZoom };
+
+  const powered = useMemo(() => tracks.filter((t) => t.battery), [tracks]);
+
+  const openSaved = async (id: string) => {
+    setBusy(true);
+    try {
+      const workout = await loadWorkout(id);
+      if (!workout) throw new Error('It is no longer in this browser.');
+      await openWorkout(workout);
+      setProblems([]);
+    } catch (e) {
+      setProblems([`This workout could not be opened: ${message(e)}`]);
+    }
+    setBusy(false);
+  };
+  const deleteSaved = async (w: WorkoutSummary) => {
+    if (!confirm(`Delete "${w.name}" and its files from this browser? This cannot be undone.`)) return;
+    try { await deleteWorkout(w.id); } catch (e) { setProblems([`"${w.name}" could not be deleted: ${message(e)}`]); }
+    await refreshLibrary();
+  };
+  const exportCsv = () =>
+    download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
+  const exportWorkout = async () => {
+    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored));
+    download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.plumbline`);
+  };
 
   const messages = problems.length > 0 && (
     <div className="problems" role="alert">
@@ -143,13 +258,19 @@ export function App() {
 
   return (
     <>
-      <input ref={picker} type="file" multiple hidden accept=".fit,.tcx,.gpx,.gz,.xml"
+      <input ref={picker} type="file" multiple hidden accept=".fit,.tcx,.gpx,.gz,.xml,.plumbline"
         onChange={(e) => { void addFiles([...e.target.files!]); e.target.value = ''; }} />
       {dragging && <div className="drop-overlay">Drop files to add them</div>}
       <header className="top">
         <h1><img src="/icon.svg" alt="" width="26" height="26" /> Plumbline</h1>
-        {first && <span className="muted">{day(first.time[0])}</span>}
-        <button className="quiet" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? 'Light' : 'Dark'} mode</button>
+        {first && <>
+          <button onClick={() => void goHome()}>All workouts</button>
+          <input className="workout-name" aria-label="Workout name" value={workoutName} onChange={(e) => setWorkoutName(e.target.value)} />
+          <span className="muted" role="status">
+            {isSample ? 'Sample, not saved' : saveState === 'failed' ? 'Not saved: this browser refused storage' : saveState === 'saving' ? 'Saving…' : 'Saved in this browser'}
+          </span>
+        </>}
+        <button className="quiet theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? 'Light' : 'Dark'} mode</button>
       </header>
 
       {!first ? (
@@ -162,7 +283,8 @@ export function App() {
           </div>
           {messages}
           <p className="muted">Your files are read in this browser and never uploaded.</p>
-          <button className="link" disabled={busy} onClick={() => void addFiles(sampleFiles())}>Try it with a simulated ride</button>
+          <button className="link" disabled={busy} onClick={() => void addFiles(sampleFiles(), true)}>Try it with a simulated ride</button>
+          {library.length > 0 && <Library workouts={library} busy={busy} onOpen={(id) => void openSaved(id)} onDelete={(w) => void deleteSaved(w)} />}
         </main>
       ) : (
         <main className="workspace">
@@ -170,13 +292,18 @@ export function App() {
             <ul className="tracks">
               {tracks.map((t, i) => (
                 <TrackPanel key={t.id} track={t} isFirst={i === 0} theme={theme} suggestion={suggestionFor(t)}
-                  onChange={(change) => patch(t.id, change)} onRemove={() => remove(t.id)} />
+                  onChange={(change) => patch(t.id, change)} onRemove={tracks.length > 1 ? () => remove(t.id) : undefined}
+                  sensorNames={sensorNames} onNameSensor={nameSensor} />
               ))}
             </ul>
             <button className="primary" disabled={busy || tracks.length >= MAX_TRACKS} onClick={() => picker.current!.click()}>
               {busy ? 'Reading…' : tracks.length >= MAX_TRACKS ? `Limit of ${MAX_TRACKS} files reached` : 'Add files'}
             </button>
-            <p className="muted">Files stay in this browser. Reloading the page clears them.</p>
+            <div className="exports">
+              <button onClick={exportCsv} title="Values for the visible section, one row per second">Export data (CSV)</button>
+              <button onClick={() => void exportWorkout()} title="One file with the original recordings and your settings">Back up workout</button>
+            </div>
+            <p className="muted">Workouts are kept in this browser only. Clearing its site data deletes them, so keep your original files. A backup contains your full recordings, including any GPS and heart rate.</p>
           </aside>
           <div className="charts">
             <nav className="tabs" aria-label="Views">
@@ -220,6 +347,7 @@ export function App() {
                 )}
                 <div className="stack">
                   {channels.map((c) => <ChannelChart key={c} channel={c} tracks={tracks} view={view} onToggle={(id) => toggle(id, c)} />)}
+                  {powered.length > 0 && <BatteryChart tracks={powered} view={view} />}
                   <Summary tracks={tracks} channels={channels} range={range} zoomed={zoom !== null} pace={pace} theme={theme} />
                 </div>
               </div>

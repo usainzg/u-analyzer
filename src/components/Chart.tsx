@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import { onCursorTime, setCursorTime } from '../lib/cursor';
+import { chartPicture, download, safeFileName } from '../lib/exporting';
 import { clock, duration, shortDuration } from '../lib/format';
 import { CHROME, color, dashed, type Theme } from '../lib/palette';
 import type { ChartData } from '../lib/series';
@@ -142,12 +143,22 @@ export function Chart(props: Props) {
     u.setCursor({ left: u.valToPos(x[next], 'x'), top: 10 });
   };
 
+  const savePicture = async () => {
+    const u = plot.current!;
+    const visible = lines.filter((l) => !l.hidden).map((l) => ({ name: l.name, color: color(l.slot, theme), dashed: dashed(l.slot) }));
+    const picture = await chartPicture(u.ctx.canvas, u.width, `${title} (${unit})`, visible, theme === 'dark');
+    if (picture) download(picture, `${safeFileName(title)}.png`);
+  };
+
   const at = index === null ? undefined : data[0][index];
   return (
     <section className="card chart" aria-label={`${title} chart`}>
       <header>
         <h2>{title} <small>{unit}</small></h2>
-        <time>{at === undefined ? '' : xLabel(at)}</time>
+        <span>
+          <time>{at === undefined ? '' : xLabel(at)}</time>
+          <button className="quiet picture" onClick={() => void savePicture()} aria-label={`Save ${title} chart as an image`}>Save image</button>
+        </span>
       </header>
       {note && <p className="muted note">{note}</p>}
       <ul className="legend">

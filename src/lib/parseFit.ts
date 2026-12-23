@@ -1,6 +1,6 @@
 import { Decoder, Stream } from '@garmin/fitsdk';
 import { buildRecording, type Sample } from './recording';
-import type { Recording } from './types';
+import type { Recording, Sensor, SensorKind } from './types';
 
 type Row = Record<string, unknown>;
 const DEGREES = 180 / 2 ** 31;
@@ -17,6 +17,42 @@ function rightShare(balance: unknown): number | null {
   if (typeof raw !== 'number' || !(raw & 0x80)) return null;
   const percent = raw & 0x7f;
   return percent <= 100 ? percent / 100 : null;
+}
+
+const KINDS: Record<string, SensorKind> = {
+  heartRate: 'heartRate', bikePower: 'power', bikeCadence: 'cadence', bikeSpeed: 'speed',
+  bikeSpeedCadence: 'speedCadence', strideSpeedDistance: 'foot', footpod: 'foot',
+  fitnessEquipment: 'trainer', bikeTrainer: 'trainer',
+};
+
+/** External sensors listed in the file. Those without a usable ID cannot be recognised again, so they are skipped. */
+function readSensors(rows: Row[]): Sensor[] {
+  const found = new Map<string, Sensor>();
+  for (const r of rows) {
+    const kind = KINDS[String(r.antplusDeviceType ?? r.bleDeviceType ?? '')];
+    const ant = r.antplusDeviceType !== undefined && num(r.antDeviceNumber);
+    const id = ant || num(r.serialNumber);
+    if (!kind || !id) continue;
+    const key = `${ant ? 'ant' : 'serial'}:${kind}:${id}`;
+    const maker = typeof r.manufacturer === 'string' ? title(r.manufacturer) : '';
+    // Files repeat each sensor; keep the entry that names its maker.
+    if (!found.has(key) || maker) found.set(key, { key, kind, detail: [maker, id].filter(Boolean).join(' ') });
+  }
+  return [...found.values()];
+}
+
+function readBattery(groups: Record<string, Row[] | undefined>): Recording['battery'] {
+  // The record field means an e-bike's battery when one is connected, not the recorder's own.
+  const ebike = groups.deviceInfoMesgs?.some((d) => d.antplusDeviceType === 'lightElectricVehicle');
+  const reports = groups.batteryMesgs?.length
+    ? groups.batteryMesgs.map((r) => [r.timestamp, r.capacity])
+    : ebike ? [] : (groups.recordMesgs ?? []).map((r) => [r.timestamp, r.batterySoc]);
+  const levels = new Map<number, number>();
+  for (const [at, level] of reports) {
+    if (at instanceof Date && typeof level === 'number' && level >= 0 && level <= 100) levels.set(Math.round(at.getTime() / 1000), level);
+  }
+  const rows = [...levels].sort((a, b) => a[0] - b[0]);
+  return rows.length > 1 ? { time: rows.map((r) => r[0]), level: rows.map((r) => r[1]) } : null;
 }
 
 export function parseFit(buffer: ArrayBuffer): Recording {
@@ -56,5 +92,7 @@ export function parseFit(buffer: ArrayBuffer): Recording {
     format: 'FIT',
     device: [maker, model].filter(Boolean).join(' ') || null,
     sport: typeof sport === 'string' ? sport : null,
+    sensors: readSensors(groups.deviceInfoMesgs ?? []),
+    battery: readBattery(groups),
   });
 }
