@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+# personal activity files (contain location data)
+/samples/
+*.fit
+*.FIT

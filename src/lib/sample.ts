@@ -1,0 +1,42 @@
+/** Simulated ride recorded by three imaginary devices, so the app can be tried without files. */
+export function sampleFiles(): File[] {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+  const start = Date.UTC(2026, 4, 9, 8, 0, 0);
+  const n = 2700;
+  const truth: { p: number; h: number; c: number; v: number; e: number; d: number; lat: number; lon: number }[] = [];
+  let h = 95, d = 0, wander = 0, v = 20;
+  for (let i = 0; i < n; i++) {
+    const hard = i > 600 && i < 2300 && (i - 600) % 420 < 240;
+    wander = wander * 0.97 + rand() * 9;
+    const p = Math.max(0, (hard ? 285 : 150) + wander + rand() * 24);
+    h += ((hard ? 168 : 128) - h) / 45 + rand() * 0.5;
+    v += ((hard ? 37 : 28) - v) / 20 + rand() * 0.4;
+    d += v / 3.6;
+    const a = (i / n) * Math.PI * 2;
+    truth.push({ p, h, c: (hard ? 94 : 84) + rand() * 4, v, d, e: 120 + 45 * Math.sin(a * 2) + 12 * Math.sin(a * 7),
+      lat: 45 + 0.03 * Math.sin(a), lon: 5 + 0.05 * Math.cos(a) });
+  }
+  const iso = (i: number, shift: number) => new Date(start + (i + shift) * 1000).toISOString();
+
+  const tcx = (name: string, from: number, shift: number, row: (t: (typeof truth)[0], i: number) => string) =>
+    new File([`<?xml version="1.0"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Lap><Track>${
+      truth.map((t, i) => (i < from ? '' : row(t, i) && `<Trackpoint><Time>${iso(i, shift)}</Time>${row(t, i)}</Trackpoint>`)).join('')
+    }</Track></Lap></Activity></Activities></TrainingCenterDatabase>`], name);
+  const hr = (x: number) => `<HeartRateBpm><Value>${Math.round(x)}</Value></HeartRateBpm>`;
+  const ext = (p: number, s: number) => `<Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Speed>${(s / 3.6).toFixed(2)}</Speed><Watts>${Math.round(p)}</Watts></TPX></Extensions>`;
+
+  return [
+    tcx('Head unit + pedals (simulated).tcx', 0, 0, (t) =>
+      `<AltitudeMeters>${t.e.toFixed(1)}</AltitudeMeters><DistanceMeters>${t.d.toFixed(1)}</DistanceMeters>${hr(t.h)}<Cadence>${Math.round(t.c)}</Cadence>${ext(t.p, t.v)}`),
+    tcx('Smart trainer (simulated).tcx', 14, 6, (t) =>
+      `<DistanceMeters>${(t.d * 1.012).toFixed(1)}</DistanceMeters><Cadence>${Math.round(t.c)}</Cadence>${ext(t.p * 0.97 - 2, t.v * 1.012)}`),
+    new File([`<?xml version="1.0"?><gpx version="1.1" creator="Optical watch (simulated)" xmlns="http://www.topografix.com/GPX/1/1"><trk><type>cycling</type><trkseg>${
+      truth.map((t, i) => {
+        if (i > 1500 && i < 1590) return '';
+        const lagged = truth[Math.max(0, i - 9)].h + (i > 640 && i < 760 ? -22 : 0) + rand() * 3;
+        return `<trkpt lat="${t.lat.toFixed(6)}" lon="${t.lon.toFixed(6)}"><ele>${(t.e + 6).toFixed(1)}</ele><time>${iso(i, 0)}</time><extensions><hr>${Math.round(lagged)}</hr></extensions></trkpt>`;
+      }).join('')
+    }</trkseg></trk></gpx>`], 'Optical watch (simulated).gpx'),
+  ];
+}
