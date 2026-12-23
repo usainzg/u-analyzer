@@ -60,8 +60,8 @@ export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemo
       {!isFirst && suggestion && suggestion.offset !== track.offset && (
         <div className="suggestion">
           <span>
-            Best match at <strong>{signed(suggestion.offset)} s</strong>, from {CHANNEL_INFO[suggestion.channel].label.toLowerCase()}.
-            {suggestion.channel === 'heartRate' && ' This may be sensor lag, not a clock error.'}
+            Best match at <strong>{signed(suggestion.offset)} s</strong>, from {suggestion.source === 'position' ? 'GPS position' : CHANNEL_INFO[suggestion.source].label.toLowerCase()}.
+            {suggestion.source === 'heartRate' && ' This may be sensor lag, not a clock error.'}
           </span>
           <button onClick={() => setOffset(suggestion.offset)}>Apply</button>
         </div>

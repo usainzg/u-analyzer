@@ -53,21 +53,24 @@ export function agreement(data: Pair[]): Agreement | null {
   };
 }
 
-/** Stretches inside the span with no value from this device, including a late start or early stop. */
-export function dropouts(track: Track, channel: Channel, [from, to]: Span): { count: number; seconds: number } {
+/** Stretches inside the span where a device recorded nothing useful, including a late start or early stop. */
+export function missing(track: Track, has: (index: number) => boolean, [from, to]: Span): { count: number; seconds: number } {
   const limit = gapLimit(track.time);
   let last = from, count = 0, seconds = 0;
   const check = (t: number) => {
     if (t - last > limit) { count++; seconds += Math.round(t - last); }
     last = t;
   };
-  track.channels[channel]?.forEach((v, i) => {
-    const t = track.time[i] + track.offset;
-    if (v !== null && t >= from && t <= to) check(t);
+  track.time.forEach((s, i) => {
+    const t = s + track.offset;
+    if (t >= from && t <= to && has(i)) check(t);
   });
   check(to);
   return { count, seconds };
 }
+
+export const dropouts = (track: Track, channel: Channel, span: Span) =>
+  missing(track, (i) => (track.channels[channel]?.[i] ?? null) !== null, span);
 
 /** Device minus reference over time, one line per track, after smoothing both. */
 export function differenceData(reference: Track, tracks: Track[], channel: Channel, window: number): ChartData {

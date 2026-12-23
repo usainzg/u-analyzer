@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { LngLatBounds, Map as MapView, NavigationControl, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import { LngLatBounds, Map as MapView, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { onCursorTime, setCursorTime } from '../lib/cursor';
 import { momentNear, pathWithin, positionAt } from '../lib/geo';
+import type { Spot } from '../lib/gps';
 import { color, type Theme } from '../lib/palette';
 import type { Track } from '../lib/types';
 import type { Range } from './Chart';
@@ -28,12 +29,20 @@ function baseStyle(base: Base, theme: Theme): StyleSpecification | string {
   };
 }
 
-interface Props { tracks: Track[]; range: Range; bounds: Range; theme: Theme; onToggle: (id: string) => void }
+interface Props {
+  tracks: Track[]; range: Range; bounds: Range; theme: Theme;
+  onToggle: (id: string) => void;
+  /** Numbered places to point out, in list order. */
+  spots?: Spot[];
+}
 
-export default function TrackMap({ tracks, range, bounds, theme, onToggle }: Props) {
+/** Remembered while moving between tabs. */
+let lastBase: Base = 'none';
+
+export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView>(undefined);
-  const [base, setBase] = useState<Base>('none');
+  const [base, setBase] = useState<Base>(lastBase);
   const [ready, setReady] = useState(0);
   const [problem, setProblem] = useState('');
   const visible = tracks.filter((t) => !t.hidden.includes('map'));
@@ -44,7 +53,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle }: Pro
   useEffect(() => {
     let m: MapView;
     try {
-      m = new MapView({ container: host.current!, style: baseStyle('none', live.current.theme), cooperativeGestures: true, attributionControl: { compact: true } });
+      m = new MapView({ container: host.current!, style: baseStyle(lastBase, live.current.theme), cooperativeGestures: true, attributionControl: { compact: true } });
     } catch {
       setProblem('The map needs WebGL, which this browser has turned off.');
       return;
@@ -55,7 +64,8 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle }: Pro
     // Every style change drops our layers, so add them again and let the effects refill them.
     m.on('style.load', () => {
       const empty = { type: 'FeatureCollection' as const, features: [] };
-      m.addSource('paths', { type: 'geojson', data: empty });
+      // Zero tolerance: draw every recorded point instead of a simplified line.
+      m.addSource('paths', { type: 'geojson', data: empty, tolerance: 0 });
       m.addSource('cursor', { type: 'geojson', data: empty });
       m.addLayer({
         id: 'context', type: 'line', source: 'paths', filter: ['!', ['get', 'active']],
@@ -120,6 +130,19 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle }: Pro
     });
   }, [tracks, from, to, bounds, theme, ready]);
 
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !spots) return;
+    const markers = spots.filter((s) => !s.track.hidden.includes('map')).map((s) => {
+      const element = document.createElement('div');
+      element.className = 'spot-marker';
+      element.textContent = String(spots.indexOf(s) + 1);
+      element.title = `${s.track.name}: ${s.peak.toFixed(0)} m off`;
+      return new Marker({ element }).setLngLat(s.at).addTo(m);
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [spots]);
+
   // Follow the charts: frame whatever section is selected.
   const members = tracks.map((t) => t.id).join();
   const framed = useRef(false);
@@ -140,7 +163,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle }: Pro
       <header>
         <h2>GPS tracks</h2>
         <label className="muted">Background{' '}
-          <select value={base} onChange={(e) => setBase(e.target.value as Base)}>
+          <select value={base} onChange={(e) => setBase((lastBase = e.target.value as Base))}>
             <option value="none">None</option>
             <option value="streets">Streets</option>
             {SATELLITE && <option value="satellite">Satellite</option>}

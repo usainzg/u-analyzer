@@ -7,6 +7,7 @@ import { CHANNEL_INFO, CHANNELS, type Channel, type Track } from '../lib/types';
 import { AgreementPlot } from './AgreementPlot';
 import type { View } from './ChannelChart';
 import { Chart } from './Chart';
+import { LagCard } from './LagCard';
 import { Swatch } from './Swatch';
 
 const POWER: Channel[] = ['power', 'powerLeft', 'powerRight'];
@@ -16,7 +17,9 @@ function useHidden() {
   return [hidden, (id: string) => setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]))] as const;
 }
 
-export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View; zoomed: boolean }) {
+export function Accuracy({ tracks, view, zoomed, onShift }: {
+  tracks: Track[]; view: View; zoomed: boolean; onShift: (id: string, offset: number) => void;
+}) {
   const [referenceId, setReferenceId] = useState('');
   const [wantedChannel, setChannel] = useState<Channel>('heartRate');
   const [focusId, setFocusId] = useState('');
@@ -39,6 +42,9 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
   const difference = useMemo(
     () => (reference ? differenceData(reference, others, channel, view.smoothing) : ([[]] as ChartData)),
     [reference, others, channel, view.smoothing]);
+
+  // Delay covers every metric, so devices that lack the chosen one still count.
+  const rest = useMemo(() => tracks.filter((t) => t !== reference), [tracks, reference]);
 
   const curveChannel: Channel = POWER.includes(channel) ? channel : 'power';
   const powered = useMemo(() => tracks.filter((t) => t.channels[curveChannel]), [tracks, curveChannel]);
@@ -105,6 +111,8 @@ export function Accuracy({ tracks, view, zoomed }: { tracks: Track[]; view: View
         </div>
         <p className="muted note">These numbers show how closely devices agree with the one you chose, not which is right. Pick the one you trust most, and correct time shifts first.</p>
       </section>
+
+      <LagCard reference={reference} others={rest} view={view} onShift={onShift} />
 
       <Chart {...view} title={`${label} difference`} unit={unit} data={difference} includeZero
         note={`Each device minus ${named(reference)}. Zero means they agree.`}

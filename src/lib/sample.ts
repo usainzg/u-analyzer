@@ -55,7 +55,9 @@ export function sampleFiles(): File[] {
       truth.map((t, i) => {
         if (i > 1500 && i < 1590) return '';
         const lagged = truth[Math.max(0, i - 9)].h + (i > 640 && i < 760 ? -22 : 0) + rand() * 3;
-        return `<trkpt lat="${(t.lat + 4e-5 * Math.sin(i / 37)).toFixed(6)}" lon="${(t.lon + 6e-5 * Math.sin(i / 53)).toFixed(6)}"><ele>${(t.e + 6).toFixed(1)}</ele><time>${iso(i, 0)}</time><extensions><hr>${Math.round(lagged)}</hr></extensions></trkpt>`;
+        // One bad patch, as under trees: about 35 m off at its worst.
+        const stray = i > 1000 && i < 1080 ? 3.2e-4 * Math.sin(((i - 1000) / 80) * Math.PI) : 0;
+        return `<trkpt lat="${(t.lat + stray + 4e-5 * Math.sin(i / 37)).toFixed(6)}" lon="${(t.lon + 6e-5 * Math.sin(i / 53)).toFixed(6)}"><ele>${(t.e + 6).toFixed(1)}</ele><time>${iso(i, 0)}</time><extensions><hr>${Math.round(lagged)}</hr></extensions></trkpt>`;
       }).join('')
     }</trkseg></trk></gpx>`], 'Optical watch (simulated).gpx'),
   ];

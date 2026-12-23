@@ -3,6 +3,7 @@ import { Accuracy } from './components/Accuracy';
 import { BatteryChart } from './components/BatteryChart';
 import { ChannelChart, type View } from './components/ChannelChart';
 import type { Range } from './components/Chart';
+import { GpsAccuracy } from './components/GpsAccuracy';
 import { Library } from './components/Library';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
@@ -45,7 +46,7 @@ const pairKey = (a: Track, b: Track) => `${a.id}>${b.id}`;
 export function App() {
   const [stored, setTracks] = useState<Track[]>([]);
   const tracks = useMemo(() => stored.map(withLegs), [stored]);
-  const [tab, setTab] = useState<'overlay' | 'accuracy'>('overlay');
+  const [tab, setTab] = useState<'overlay' | 'accuracy' | 'gps'>('overlay');
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -309,6 +310,7 @@ export function App() {
             <nav className="tabs" aria-label="Views">
               <button aria-current={tab === 'overlay' ? 'page' : undefined} onClick={() => setTab('overlay')}>Overlay</button>
               <button aria-current={tab === 'accuracy' ? 'page' : undefined} onClick={() => setTab('accuracy')}>Accuracy</button>
+              {located.length > 0 && <button aria-current={tab === 'gps' ? 'page' : undefined} onClick={() => setTab('gps')}>GPS</button>}
             </nav>
             <div className="toolbar" role="group" aria-label="Chart controls">
               <label>Time
@@ -338,7 +340,11 @@ export function App() {
             </div>
             {messages}
             <p className="muted hint">Drag across a chart to zoom, double-click to show all. Click a device name to hide it from that chart.</p>
-            {tab === 'accuracy' ? <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} /> : (
+            {tab === 'accuracy' ? (
+              <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
+            ) : tab === 'gps' && located.length > 0 ? (
+              <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')} />
+            ) : (
               <div className={located.length ? 'overlay with-map' : 'overlay'}>
                 {located.length > 0 && (
                   <Suspense fallback={<section className="card map muted">Loading map…</section>}>

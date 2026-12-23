@@ -33,11 +33,14 @@ export function smooth(time: number[], values: Values, window: number): Values {
 /** undefined: this device has no sample here. null: break the line. */
 export type ChartData = [number[], ...(number | null | undefined)[][]];
 
+export const chartData = (tracks: Track[], channel: Channel, window: number) =>
+  alignedData(tracks, (t) => t.channels[channel]!, window);
+
 /** Put tracks on one shared time axis without interpolating. */
-export function chartData(tracks: Track[], channel: Channel, window: number): ChartData {
+export function alignedData(tracks: Track[], valuesOf: (track: Track) => Values, window: number): ChartData {
   const axis = new Set<number>();
   const lines = tracks.map((track) => {
-    const values = smooth(track.time, track.channels[channel]!, window);
+    const values = smooth(track.time, valuesOf(track), window);
     const limit = gapLimit(track.time);
     const points = new Map<number, number | null>();
     const gaps: [number, number][] = [];

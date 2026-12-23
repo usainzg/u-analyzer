@@ -1,3 +1,4 @@
+import { positionLag } from './gps';
 import type { Channel, Recording, Track } from './types';
 
 /** Channels that move quickly pin down timing best. */
@@ -5,10 +6,10 @@ const PREFERENCE: Channel[] = ['power', 'speed', 'heartRate', 'cadence', 'elevat
 const NEAR = 120;
 const MIN_POINTS = 60;
 
-export interface OffsetSuggestion { offset: number; channel: Channel; correlation: number }
+export interface OffsetSuggestion { offset: number; source: Channel | 'position' }
 
 /** One value per second, holding the last sample briefly. Used for matching only, never shown. */
-function perSecond(r: Recording, channel: Channel): Float64Array {
+export function perSecond(r: Recording, channel: Channel): Float64Array {
   const out = new Float64Array(r.time[r.time.length - 1] - r.time[0] + 1).fill(NaN);
   const values = r.channels[channel]!;
   r.time.forEach((t, i) => {
@@ -37,6 +38,10 @@ function correlate(a: Float64Array, b: Float64Array, shift: number): number {
 
 /** Find the offset that lines `track` up with `reference`, or null when no match is convincing. */
 export function suggestOffset(track: Track, reference: Track): OffsetSuggestion | null {
+  // Position is the best evidence: it changes every second and does not lag like heart rate.
+  const place = positionLag(track, reference, NEAR, true);
+  if (place) return { offset: track.offset - place.lag, source: 'position' };
+
   const channel = PREFERENCE.find((c) => track.channels[c] && reference.channels[c]);
   if (!channel) return null;
   const a = perSecond(reference, channel), b = perSecond(track, channel);
@@ -61,5 +66,5 @@ export function suggestOffset(track: Track, reference: Track): OffsetSuggestion 
       if (found.r > best.r) best = found;
     }
   }
-  return best.r >= 0.6 ? { offset: best.offset, channel, correlation: best.r } : null;
+  return best.r >= 0.6 ? { offset: best.offset, source: channel } : null;
 }

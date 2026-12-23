@@ -1,0 +1,187 @@
+import { missing, type Span } from './analysis';
+import { gapLimit } from './series';
+import type { Track, Values } from './types';
+
+type Point = [x: number, y: number];
+const RADIUS = 6371008.8;
+const RAD = Math.PI / 180;
+
+/** Flat map in metres around a point. Accurate for the short distances compared here. */
+function projector([lat0, lon0]: [number, number]) {
+  const k = Math.cos(lat0 * RAD);
+  return ([lat, lon]: [number, number]): Point => [
+    (((lon - lon0 + 540) % 360) - 180) * RAD * RADIUS * k,
+    (lat - lat0) * RAD * RADIUS,
+  ];
+}
+
+const firstFix = (t: Track) => t.positions.find((p) => p !== null) ?? null;
+export const hasGps = (t: Track) => firstFix(t) !== null;
+
+interface Fix { time: number; at: Point }
+const fixes = (track: Track, project: ReturnType<typeof projector>): Fix[] =>
+  track.positions.flatMap((p, i) => (p ? [{ time: track.time[i] + track.offset, at: project(p) }] : []));
+
+/** Only the reference path from around the same moment counts, so laps and out-and-backs are not confused. */
+const NEARBY = 60;
+
+/**
+ * Metres from each fix to the nearest point on the reference path, one value per sample.
+ * Measured sideways to the path, so a small timing error does not count as a position error.
+ */
+export function deviation(reference: Track, track: Track): Values {
+  const origin = firstFix(reference);
+  if (!origin) return track.time.map(() => null);
+  const project = projector(origin);
+  const path = fixes(reference, project);
+  const limit = gapLimit(reference.time);
+  let start = 0;
+  return track.positions.map((p, i) => {
+    if (!p) return null;
+    const time = track.time[i] + track.offset;
+    const [x, y] = project(p);
+    while (start < path.length && path[start].time < time - NEARBY) start++;
+    let best = Infinity;
+    for (let k = start; k + 1 < path.length && path[k].time <= time + NEARBY; k++) {
+      const a = path[k], b = path[k + 1];
+      if (b.time - a.time > limit) continue;
+      const dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1];
+      const along = dx || dy ? Math.min(1, Math.max(0, ((x - a.at[0]) * dx + (y - a.at[1]) * dy) / (dx * dx + dy * dy))) : 0;
+      best = Math.min(best, Math.hypot(x - a.at[0] - along * dx, y - a.at[1] - along * dy));
+    }
+    // With no reference close to this moment there is nothing to judge against.
+    const near = path[start] && path.slice(start, start + 200).some((f) => Math.abs(f.time - time) <= limit);
+    return near && best < Infinity ? best : null;
+  });
+}
+
+/** Length of the recorded track in metres, straight across any gaps. */
+export function pathLength(track: Track, [from, to]: Span): number {
+  let total = 0, last: [number, number] | null = null;
+  track.positions.forEach((p, i) => {
+    const t = track.time[i] + track.offset;
+    if (!p || t < from || t > to) return;
+    if (last) total += Math.hypot(...projector(last)(p));
+    last = p;
+  });
+  return total;
+}
+
+export interface GpsStats {
+  count: number;
+  median: number;
+  p95: number;
+  worst: number;
+  /** Share of fixes within five metres, 0 to 1. */
+  withinFive: number;
+  length: number;
+  /** Track length against the reference over the time both have GPS, in percent. */
+  lengthPercent: number | null;
+  missing: { count: number; seconds: number };
+}
+
+export const MIN_FIXES = 30;
+
+export function gpsStats(reference: Track, track: Track, values: Values, [from, to]: Span): GpsStats | null {
+  const inside = values.filter((v, i): v is number => {
+    const t = track.time[i] + track.offset;
+    return v !== null && t >= from && t <= to;
+  }).sort((a, b) => a - b);
+  if (inside.length < MIN_FIXES) return null;
+  const at = (q: number) => inside[Math.min(inside.length - 1, Math.floor(q * inside.length))];
+  const ends = (t: Track) => {
+    const moments = t.time.filter((s, i) => t.positions[i] && s + t.offset >= from && s + t.offset <= to);
+    return [moments[0] + t.offset, moments[moments.length - 1] + t.offset];
+  };
+  const [a0, a1] = ends(reference), [b0, b1] = ends(track);
+  const shared: Span = [Math.max(a0, b0), Math.min(a1, b1)];
+  const expected = pathLength(reference, shared), length = pathLength(track, shared);
+  return {
+    count: inside.length, median: at(0.5), p95: at(0.95), worst: inside[inside.length - 1],
+    withinFive: inside.filter((v) => v <= 5).length / inside.length,
+    length, lengthPercent: expected > 100 ? (length / expected - 1) * 100 : null,
+    missing: missing(track, (i) => track.positions[i] !== null, [from, to]),
+  };
+}
+
+export interface Spot { track: Track; from: number; to: number; peak: number; at: [lon: number, lat: number] }
+
+/** Stretches beyond the threshold for at least five seconds, joining those less than ten seconds apart. */
+export function worstSpots(track: Track, values: Values, threshold: number, [from, to]: Span): Spot[] {
+  const spots: Spot[] = [];
+  let current: Spot | null = null;
+  values.forEach((v, i) => {
+    const t = track.time[i] + track.offset;
+    if (v === null || v <= threshold || t < from || t > to) return;
+    const [lat, lon] = track.positions[i]!;
+    if (!current || t - current.to > 10) {
+      current = { track, from: t, to: t, peak: v, at: [lon, lat] };
+      spots.push(current);
+      return;
+    }
+    current.to = t;
+    if (v > current.peak) { current.peak = v; current.at = [lon, lat]; }
+  });
+  return spots.filter((s) => s.to - s.from >= 5).sort((a, b) => b.peak - a.peak);
+}
+
+/** Positions for every second from the first fix, filled in between fixes. Used for matching only, never shown. */
+function perSecond(path: Fix[], limit: number): { start: number; at: (Point | null)[] } {
+  const start = path[0].time;
+  const at: (Point | null)[] = new Array(path[path.length - 1].time - start + 1).fill(null);
+  path.forEach((f, i) => {
+    at[f.time - start] = f.at;
+    const next = path[i + 1];
+    if (!next || next.time - f.time > limit) return;
+    for (let t = f.time + 1; t < next.time; t++) {
+      const k = (t - f.time) / (next.time - f.time);
+      at[t - start] = [f.at[0] + k * (next.at[0] - f.at[0]), f.at[1] + k * (next.at[1] - f.at[1])];
+    }
+  });
+  return { start, at };
+}
+
+export interface PositionLag { lag: number; /** Typical metres apart once the lag is removed. */ distance: number }
+
+/**
+ * Seconds by which a device's position trails the reference: the delay at which both are closest
+ * at the same moment. Null when the match is poor or the device barely moves.
+ */
+export function positionLag(track: Track, reference: Track, reach: number, zones = false): PositionLag | null {
+  const origin = firstFix(reference);
+  if (!origin || !hasGps(track)) return null;
+  const project = projector(origin);
+  const a = perSecond(fixes(reference, project), gapLimit(reference.time));
+  const b = perSecond(fixes(track, project), gapLimit(track.time));
+  const step = Math.max(1, Math.floor(b.at.length / 600));
+  const shorter = Math.min(a.at.length, b.at.length);
+
+  const cost = (lag: number) => {
+    let sum = 0, n = 0;
+    for (let i = 0; i < b.at.length; i += step) {
+      const p = b.at[i], q = a.at[b.start + i - lag - a.start];
+      if (!p || !q) continue;
+      sum += Math.min(200, Math.hypot(p[0] - q[0], p[1] - q[1])); n++;
+    }
+    return n * step >= Math.max(60, shorter / 2) ? sum / n : Infinity;
+  };
+  const search = (centre: number) => {
+    let best = { lag: centre, distance: Infinity };
+    for (let lag = centre - reach; lag <= centre + reach; lag++) {
+      const distance = cost(lag);
+      if (distance < best.distance) best = { lag, distance };
+    }
+    return best;
+  };
+  let best = search(0);
+  if (zones && best.distance > 40) {
+    for (let q = -56; q <= 56; q++) {
+      const found = q ? search(q * 900) : best;
+      if (found.distance < best.distance) best = found;
+    }
+  }
+  if (best.distance > 40) return null;
+  // Moving slowly, neighbouring delays look alike and the answer would be noise.
+  const distinct = Math.min(cost(best.lag - 5), cost(best.lag + 5)) - best.distance;
+  return distinct > 3 ? best : null;
+}

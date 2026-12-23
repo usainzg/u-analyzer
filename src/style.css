@@ -31,6 +31,12 @@ button:disabled { opacity: 0.45; cursor: default; }
 .workout-name { flex: 0 1 320px; min-width: 0; font-weight: 600; background: none; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; }
 .workout-name:hover, .workout-name:focus { border-color: var(--line); }
 
+.spots { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.spots button { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-color: transparent; text-align: left; font-size: 14px; }
+.spots button:hover { border-color: var(--line); }
+.spot-number, .spot-marker { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 12px system-ui, sans-serif; background: #191919; color: #ffffff; border: 2px solid #ffffff; box-shadow: 0 0 0 1px #191919; }
+.verdicts { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; }
+.verdicts li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .library { width: 100%; text-align: left; display: grid; gap: 10px; margin-top: 14px; }
 .library h3 { margin: 0; font-size: 16px; }
 .library ul { display: grid; gap: 8px; }
@@ -85,7 +91,7 @@ aside, .tracks, .charts, .track, .stack, .overlay { grid-template-columns: minma
 
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
-th, td { text-align: right; padding: 8px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+th, td { text-align: right; padding: 8px 7px; border-top: 1px solid var(--line); white-space: nowrap; }
 thead th { border: 0; font-size: 13px; }
 thead small { display: block; font-weight: 400; color: var(--muted); }
 th:first-child { text-align: left; font-weight: 500; }
