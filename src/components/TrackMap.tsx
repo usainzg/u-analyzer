@@ -1,14 +1,17 @@
+import type { FeatureCollection } from 'geojson';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LngLatBounds, Map as MapView, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { BASEMAPS, basemapsAt, loadTileAddress, readTileAddress, saveTileAddress } from '../lib/basemaps';
+import { endsOf, type Box } from '../lib/hiding';
 import { onCursorTime, setCursorTime } from '../lib/cursor';
 import { momentNear, pathWithin, positionAt } from '../lib/geo';
 import type { LatLon, Spot } from '../lib/gps';
 import { color, type Theme } from '../lib/palette';
 import type { Track } from '../lib/types';
 import type { Range } from './Chart';
+import MapPicture, { type PictureJob } from './MapPicture';
 import { Swatch } from './Swatch';
 
 setWorkerUrl(workerUrl);
@@ -46,6 +49,8 @@ interface Props {
   placing?: 'route' | 'lap';
 }
 
+const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
+
 /** Remembered while moving between tabs. */
 let lastBase: Base = 'none';
 
@@ -65,6 +70,9 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   const base = BASEMAPS.some((b) => b.id === wanted) && !offered.some((b) => b.id === wanted) ? (photo && offered.find((b) => b.kind === 'photo')?.id) || 'none' : wanted;
   const overPhoto = base === 'satellite' || base === 'own' || offered.find((b) => b.id === base)?.kind === 'photo';
   const [ready, setReady] = useState(0);
+  const [picture, setPicture] = useState<PictureJob | null>(null);
+  /** What is drawn now, kept because the map does not hand its data back. */
+  const drawn = useRef<Record<'paths' | 'route', FeatureCollection>>({ paths: EMPTY, route: EMPTY });
   const [problem, setProblem] = useState('');
   const visible = tracks.filter((t) => !t.hidden.includes('map'));
   const live = useRef({ visible, range, theme, onPlace, base });
@@ -153,7 +161,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   useEffect(() => {
     const source = map.current?.getSource<GeoJSONSource>('paths');
     if (!ready || !source) return;
-    source.setData({
+    source.setData(drawn.current.paths = {
       type: 'FeatureCollection',
       features: visible.flatMap((t) => [
         { active: false, lines: pathWithin(t, bounds[0], bounds[1]) },
@@ -170,7 +178,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     const source = map.current?.getSource<GeoJSONSource>('route');
     if (!ready || !source) return;
     const line = (route ?? []).map(([lat, lon]) => [lon, lat]);
-    source.setData({
+    source.setData(drawn.current.route = {
       type: 'FeatureCollection',
       features: [
         ...(line.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line } }] : []),
@@ -228,6 +236,18 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     m.fitBounds(box, { padding: 36, maxZoom: 18, duration: still ? 0 : 400 });
   }, [from, to, members]);
 
+  const takePicture = () => {
+    const m = map.current, style = m?.getStyle() as StyleSpecification | undefined;
+    if (!m || !style) { setProblem('The map is still loading. Try again in a moment.'); return; }
+    const line = (data: FeatureCollection) => ({ type: 'geojson' as const, data, tolerance: 0 });
+    setPicture({
+      style: { ...style, sources: { ...style.sources, paths: line(drawn.current.paths), route: line(drawn.current.route), cursor: line(EMPTY) } },
+      view: m.getBounds().toArray().flat() as Box, title: '', photo: overPhoto, base, ends: endsOf(tracks, route),
+      legend: visible.map((t) => ({ name: t.name, color: color(t.slot, theme) })),
+      marks: (spots ?? []).flatMap((s, i) => (s.track.hidden.includes('map') ? [] : [{ at: s.at, text: String(i + 1) }])),
+    });
+  };
+
   return (
     <section className="card map" aria-label="GPS map">
       <header>
@@ -257,6 +277,8 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
         ))}
       </ul>
       <div ref={host} className="map-view" />
+      <div className="actions"><button onClick={takePicture}>Save picture</button></div>
+      {picture && <MapPicture job={picture} onClose={() => setPicture(null)} />}
       {base === 'own' && <>
         <form className="actions" onSubmit={(e) => { e.preventDefault(); const url = readTileAddress(typed); if (typed.trim() && !url) { setProblem('The address must start with https:// and contain {z}, {x} and {y}.'); return; } setProblem(''); saveTileAddress(url ?? ''); setOwn(url ?? ''); }}>
           <input aria-label="Tile address" placeholder="https://…/{z}/{x}/{y}.jpg?key=…" value={typed} onChange={(e) => setTyped(e.target.value)} />

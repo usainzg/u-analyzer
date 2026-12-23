@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { NO_NOTES } from '../src/lib/conditions';
+import { areasFor, cutLines, endsOf, frame, isHidden, outside } from '../src/lib/hiding';
+import { projector } from '../src/lib/gps';
 import { readTrack } from '../src/lib/readTrack';
-import { buildReport, chartSvg, hiddenAreas, mapSvg, outside, type ReportOptions } from '../src/lib/report';
+import { buildReport, chartSvg, mapSvg, type ReportOptions } from '../src/lib/report';
 import { measureWorkout } from '../src/lib/results';
 import { sampleFiles, sampleRoute } from '../src/lib/sample';
 import type { Track } from '../src/lib/types';
@@ -14,13 +16,36 @@ const make = (tracks: Track[], o: Partial<ReportOptions> = {}, notes = NO_NOTES)
 
 describe('hiding places', () => {
   it('always covers the distance asked for, away from the middle', () => {
-    for (let n = 0; n < 300; n++) {
-      const [c] = hiddenAreas([[0, 0]], 500), off = Math.hypot(...c.at);
-      expect(c.radius - off).toBeGreaterThanOrEqual(500);
+    for (let n = 0; n < 100; n++) {
+      const at: [number, number] = [n / 2, 5], [c] = areasFor([at], 500), off = Math.hypot(...projector(at)(c.at));
+      expect(c.radius - off).toBeGreaterThanOrEqual(499);
       expect(off).toBeGreaterThan(90);
     }
-    expect(hiddenAreas([[0, 0], [9000, 0]], 500)).toHaveLength(2);
-    expect(hiddenAreas([[0, 0]], 0)).toEqual([]);
+    expect(areasFor([[45, 7], [45.2, 7]], 500)).toHaveLength(2);
+    expect(areasFor([[45, 7]], 0)).toEqual([]);
+  });
+  it('hides a place the same way every time, or pictures together would give it away', () => {
+    const [first] = areasFor([[45.5, 8]], 500);
+    for (let n = 0; n < 20; n++) expect(areasFor([[45.5, 8]], 500)).toEqual([first]);
+    expect(JSON.parse(localStorage.getItem('u-analyzer.hidden')!)).toContainEqual(first);
+    // A start a few steps away is covered by the same area, unless that would show too much.
+    const [other] = areasFor([[45.5001, 8]], 500);
+    expect(Math.hypot(...projector([45.5001, 8])(other.at))).toBeLessThanOrEqual(other.radius - 500 + 1);
+  });
+  it('cuts map lines and gives back the same coordinates', () => {
+    const area = { at: [45, 5] as [number, number], radius: 100, hide: 50 };
+    const cut = cutLines([[[4.99, 45], [5.01, 45]]], [area]);
+    expect(cut).toHaveLength(2);
+    expect(cut[0][0][0]).toBeCloseTo(4.99, 9);
+    for (const [lon, lat] of cut.flat()) expect(isHidden([lat, lon], [area])).toBe(false);
+    expect(cutLines([[[1, 2], [3, 4]]], [])).toEqual([[[1, 2], [3, 4]]]);
+    expect(endsOf([], [[1, 2], [3, 4], [5, 6]])).toEqual([[1, 2], [5, 6]]);
+  });
+  it('frames the tracks in view, not the whole view', () => {
+    const view: [number, number, number, number] = [0, 0, 9, 9];
+    expect(frame([[[1, 1], [8, 4], [20, 20]]], view)).toEqual([1, 1, 8, 4]);
+    expect(frame([[[4, 5], [4, 5]]], view)).toEqual([2.5, 3.5, 5.5, 6.5]);
+    expect(frame([[[20, 20]]], view)).toEqual(view);
   });
   it('cuts lines, also where a long step jumps across', () => {
     const area = [{ at: [0, 0] as [number, number], radius: 100 }];

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TestNotes } from '../lib/conditions';
 import { download, safeFileName } from '../lib/exporting';
 import { day } from '../lib/format';
+import { HIDE_CHOICES } from '../lib/hiding';
 import { withScores, type Weights } from '../lib/gpsScore';
 import { buildReport } from '../lib/report';
 import { measureWorkout, type Setup } from '../lib/results';
@@ -39,7 +40,7 @@ export function Report({ tracks, name, notes, smoothing, pace, setup, workoutId,
           {on.map && (
             <label>Hide around start and finish
               <select value={hide} onChange={(e) => setHide(Number(e.target.value))}>
-                <option value={0}>Nothing</option><option value={200}>200 m</option><option value={500}>500 m</option><option value={1000}>1 km</option><option value={2000}>2 km</option>
+                {HIDE_CHOICES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
               </select>
             </label>
           )}
