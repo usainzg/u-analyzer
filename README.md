@@ -35,6 +35,8 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 - `src/lib/gpsScore.ts`: the GPS score, its limits and weights
 - `src/lib/duel.ts`: head-to-head comparisons, history and software versions
 - `src/lib/usage.ts`: what was switched on, and what it costs in battery
+- `src/lib/corners.ts`: sharp turns on a known route, and the error in them
+- `src/lib/roads.ts`: roads from OpenStreetMap, and tracks that follow them too neatly
 - `src/lib/report.ts`: the shareable one-page report, and hiding places in it
 - `src/lib/pace.ts`: how steady, prompt and accurate a device's own pace is
 - `src/lib/conditions.ts`: where devices were worn, the checklist, and how even a comparison is
@@ -60,6 +62,12 @@ build one into the app instead, create `.env.local`:
     VITE_SATELLITE_ATTRIBUTION=Credit text the provider asks for
 
 A key built in this way is visible to anyone who can open the app, so restrict it to your own site at the provider.
+
+## Road-snapping check
+
+"Look up roads" in the GPS tab asks https://overpass.private.coffee for the roads in the 1 km squares a workout passes through,
+only when pressed. That service allows apps without a key and asks for modest use. Its privacy policy is on the same page. A map
+file exported from openstreetmap.org works instead. Road data is © OpenStreetMap contributors, under the ODbL.
 
 ## FIT files
 

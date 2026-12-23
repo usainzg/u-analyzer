@@ -12,7 +12,9 @@ import type { Track, Values } from '../lib/types';
 import type { WorkoutSummary } from '../lib/workouts';
 import type { View } from './ChannelChart';
 import { Chart, type Range } from './Chart';
+import { Corners } from './Corners';
 import { LapsCard } from './LapsCard';
+import { RoadCheck } from './RoadCheck';
 import { ScoreCard } from './ScoreCard';
 import { RouteTools } from './RouteTools';
 import { Surroundings } from './Surroundings';
@@ -94,6 +96,7 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
         <LapsCard tracks={tracks} errors={errors} found={found} view={view} chosenLine={lapLine !== null}
           placing={placingLap} onPlacing={(on) => { setPlacingLap(on); if (on) setDraft(null); }} onAutomatic={() => onLapLine(null)} />
         {known && <ScoreCard rows={scoreRows} weights={weights} onWeights={onWeights} theme={view.theme} />}
+        {known && <Corners tracks={tracks} route={known} laps={found} view={view} at={at} />}
         {comparable && <>
         <section className="card">
           <header><h2>{known ? 'Distance from the known route' : 'Distance from the reference track'} <small>{zoomed ? 'selected section' : 'whole workout'}, unsmoothed</small></h2></header>
@@ -183,6 +186,7 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
           {spots.length > SHOWN && <p className="muted note">Showing the {SHOWN} largest of {spots.length}.</p>}
         </section>
         </>}
+        <RoadCheck tracks={tracks} route={known} view={view} />
       </div>
     </div>
   );

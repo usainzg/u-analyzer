@@ -1,3 +1,4 @@
+import { cornerResult, type CornerResult } from './corners';
 import { pathLengthOf, type LatLon } from './gps';
 import { findLaps, repeatability, type Laps, type Repeatability } from './laps';
 import { remember } from './remember';
@@ -14,6 +15,8 @@ export interface RouteResult {
   ownDistance: number | null;
   /** Middle sideways offset in each of 200 equal parts of the route, to compare days without the files. */
   profile: (number | null)[];
+  /** Null without sharp turns on the route. */
+  corners?: CornerResult | null;
 }
 
 export const PARTS = 200;
@@ -75,6 +78,7 @@ export function routeResult(route: Route, track: Track, laps: Laps | null): Rout
       far: found.filter((m) => m.distance > FAR).length / found.length,
       laps: laps && laps.laps.length > 1 ? repeatabilityOf(track, laps)?.median ?? null : null,
       ...lengthErrors(track, matches),
+      corners: cornerResult(route, track, matches),
       profile: parts.map((p) => (p.length ? Math.round(middle(p) * 10) / 10 : null)),
     };
   });

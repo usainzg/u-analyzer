@@ -23,6 +23,7 @@ export const MEASURES: Measure[] = [
   { key: 'lost', group: 'gps', label: 'No signal', hint: 'of the time', unit: '%', digits: 1, of: (r) => percent(r.places.all?.lost) },
   { key: 'variation', group: 'gps', label: 'Consistency', hint: 'between laps and days, m', unit: 'm', digits: 1, of: (r) => r.gps?.variation ?? null },
   { key: 'length', group: 'gps', label: 'Distance error', hint: 'track length, %', unit: '%', digits: 1, of: (r) => (r.route?.length == null ? null : Math.abs(r.route.length)) },
+  { key: 'corners', group: 'gps', label: 'Corner error', hint: 'in sharp turns, m', unit: 'm', digits: 1, of: (r) => r.route?.corners?.error ?? null },
   { key: 'drift', group: 'elevation', label: 'Drift', hint: 'same place again, m', unit: 'm', digits: 1, of: (r) => r.elevation?.drift ?? null },
   { key: 'noise', group: 'elevation', label: 'Noise', hint: 'm', unit: 'm', digits: 2, of: (r) => r.elevation?.noise ?? null },
   { key: 'height', group: 'elevation', label: 'Height error', hint: 'from the route, m', unit: 'm', digits: 1, of: (r) => r.elevation?.error ?? null },
