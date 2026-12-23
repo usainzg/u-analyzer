@@ -1,3 +1,4 @@
+import { readConclusions, type Conclusions } from './conclusions';
 import { readPlaces, type Place } from './places';
 import type { SensorNames } from './sensors';
 import { loadWorkout, packWorkout, saveWorkout, unpackWorkout, type Workout } from './workouts';
@@ -6,8 +7,8 @@ import { loadWorkout, packWorkout, saveWorkout, unpackWorkout, type Workout } fr
 const HEADER = '{"format":"u-analyzer-backup","version":1';
 export const isBackup = (start: string) => start.startsWith('{"format":"u-analyzer-backup"');
 
-export async function packAll(ids: string[], names: SensorNames, load = loadWorkout, places: Place[] = []): Promise<{ file: Blob; saved: Record<string, number> }> {
-  const parts: Blob[] = [new Blob([`${HEADER},"sensorNames":${JSON.stringify(names)},"places":${JSON.stringify(places)}}\n`])];
+export async function packAll(ids: string[], names: SensorNames, load = loadWorkout, places: Place[] = [], conclusions: Conclusions = {}): Promise<{ file: Blob; saved: Record<string, number> }> {
+  const parts: Blob[] = [new Blob([`${HEADER},"sensorNames":${JSON.stringify(names)},"places":${JSON.stringify(places)},"conclusions":${JSON.stringify(conclusions)}}\n`])];
   const saved: Record<string, number> = {};
   for (const id of ids) {
     const w = await load(id);
@@ -33,19 +34,20 @@ async function* lines(file: Blob): AsyncGenerator<string> {
   if (pieces.join('').trim()) yield pieces.join('');
 }
 
-export interface Restored { added: number; updated: number; kept: number; damaged: number; names: SensorNames; places: Place[]; saved: Record<string, number> }
+export interface Restored { added: number; updated: number; kept: number; damaged: number; names: SensorNames; places: Place[]; conclusions: Conclusions; saved: Record<string, number> }
 
 /** Adds what is missing and replaces only older copies, so restoring can never undo newer work. */
 export async function restoreAll(file: Blob, load = loadWorkout, save: (w: Workout) => Promise<unknown> = saveWorkout): Promise<Restored> {
-  const out: Restored = { added: 0, updated: 0, kept: 0, damaged: 0, names: {}, places: [], saved: {} };
+  const out: Restored = { added: 0, updated: 0, kept: 0, damaged: 0, names: {}, places: [], conclusions: {}, saved: {} };
   let first = true;
   for await (const line of lines(file)) {
     if (first) {
       first = false;
-      let head: { version?: unknown; sensorNames?: unknown; places?: unknown };
+      let head: { version?: unknown; sensorNames?: unknown; places?: unknown; conclusions?: unknown };
       try { head = JSON.parse(line); } catch { throw new Error('This backup is damaged.'); }
       if (head.version !== 1) throw new Error('This backup was made by a newer version of u-analyzer.');
       out.places = readPlaces(head.places);
+      out.conclusions = readConclusions(head.conclusions);
       if (head.sensorNames && typeof head.sensorNames === 'object') {
         out.names = Object.fromEntries(Object.entries(head.sensorNames).filter((e): e is [string, string] => typeof e[1] === 'string'));
       }
