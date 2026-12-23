@@ -84,7 +84,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   const [ready, setReady] = useState(0);
   const [picture, setPicture] = useState<PictureJob | null>(null);
   /** What is drawn now, kept because the map does not hand its data back. */
-  const drawn = useRef<Record<'paths' | 'route', FeatureCollection>>({ paths: EMPTY, route: EMPTY });
+  const drawn = useRef<Record<'paths' | 'whole' | 'route', FeatureCollection>>({ paths: EMPTY, whole: EMPTY, route: EMPTY });
   const [problem, setProblem] = useState('');
   const visible = tracks.filter((t) => !t.hidden.includes('map'));
   const live = useRef({ visible, range, theme, onPlace, base, own });
@@ -127,6 +127,8 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       const empty = { type: 'FeatureCollection' as const, features: [] };
       // Zero tolerance: draw every recorded point instead of a simplified line.
       m.addSource('paths', { type: 'geojson', data: empty, tolerance: 0 });
+      // The whole workout, faint behind the selected section.
+      m.addSource('whole', { type: 'geojson', data: empty, tolerance: 0 });
       m.addSource('cursor', { type: 'geojson', data: empty });
       m.addSource('route', { type: 'geojson', data: empty, tolerance: 0 });
       m.addLayer({ id: 'route-edge', type: 'line', source: 'route', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#ffffff', 'line-width': 6 } });
@@ -136,17 +138,17 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
         paint: { 'circle-color': '#ffffff', 'circle-radius': 4, 'circle-stroke-color': '#191919', 'circle-stroke-width': 2 },
       });
       m.addLayer({
-        id: 'context', type: 'line', source: 'paths', filter: ['!', ['get', 'active']],
+        id: 'context', type: 'line', source: 'whole',
         paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.35 },
       });
       // A light edge keeps the tracks readable on photos and busy maps.
       m.addLayer({
-        id: 'active-edge', type: 'line', source: 'paths', filter: ['get', 'active'],
+        id: 'active-edge', type: 'line', source: 'paths',
         layout: { 'line-join': 'round', 'line-cap': 'round', visibility: live.current.base === 'none' ? 'none' : 'visible' },
         paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.85 },
       });
       m.addLayer({
-        id: 'active', type: 'line', source: 'paths', filter: ['get', 'active'],
+        id: 'active', type: 'line', source: 'paths',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 },
       });
@@ -191,7 +193,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       map.current = undefined;
       m.stop();
       // Keep the map, not the tracks.
-      for (const id of ['paths', 'route', 'cursor']) m.getSource<GeoJSONSource>(id)?.setData(EMPTY);
+      for (const id of ['paths', 'whole', 'route', 'cursor']) m.getSource<GeoJSONSource>(id)?.setData(EMPTY);
       box.remove();
       spare?.map.remove();
       spare = { map: m, box, size, look: lookOf(live.current.base, live.current.theme, live.current.own) };
@@ -205,20 +207,26 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     map.current?.setStyle(baseStyle(base, theme, own), { diff: false });
   }, [base, theme, own]);
 
+  // Handing tracks to the map is slow, so do it only when something it shows has changed.
+  const shape = visible.map((t) => `${t.id} ${t.offset} ${t.slot}`).join('|');
+  const lines = (a: number, b: number): FeatureCollection => ({
+    type: 'FeatureCollection',
+    features: visible.map((t) => ({
+      type: 'Feature', properties: { color: color(t.slot, theme) },
+      geometry: { type: 'MultiLineString', coordinates: pathWithin(t, a, b) },
+    })),
+  });
   useEffect(() => {
     const source = map.current?.getSource<GeoJSONSource>('paths');
-    if (!ready || !source) return;
-    source.setData(drawn.current.paths = {
-      type: 'FeatureCollection',
-      features: visible.flatMap((t) => [
-        { active: false, lines: pathWithin(t, bounds[0], bounds[1]) },
-        { active: true, lines: pathWithin(t, from, to) },
-      ].map(({ active, lines }) => ({
-        type: 'Feature' as const, properties: { color: color(t.slot, theme), active },
-        geometry: { type: 'MultiLineString' as const, coordinates: lines },
-      }))),
-    });
-  }, [tracks, from, to, bounds, theme, ready]);
+    if (ready && source) source.setData(drawn.current.paths = lines(from, to));
+  }, [shape, from, to, theme, ready]);
+
+  // Without a selected section the bright lines cover the faint ones completely.
+  const [first, last] = bounds, zoomed = from > first || to < last;
+  useEffect(() => {
+    const source = map.current?.getSource<GeoJSONSource>('whole');
+    if (ready && source) source.setData(drawn.current.whole = zoomed ? lines(first, last) : EMPTY);
+  }, [shape, zoomed, first, last, theme, ready]);
 
   const drawing = onPlace !== undefined;
   useEffect(() => {
@@ -302,7 +310,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     if (!m || !style) { setProblem('The map is still loading. Try again in a moment.'); onCloseUp?.(); return; }
     const line = (data: FeatureCollection) => ({ type: 'geojson' as const, data, tolerance: 0 });
     setPicture({
-      style: { ...style, sources: { ...style.sources, paths: line(drawn.current.paths), route: line(drawn.current.route), cursor: line(EMPTY) } },
+      style: { ...style, sources: { ...style.sources, paths: line(drawn.current.paths), whole: line(drawn.current.whole), route: line(drawn.current.route), cursor: line(EMPTY) } },
       view: place ? around(place.at, place.radius) : m.getBounds().toArray().flat() as Box, exact: place !== undefined, title: place?.name ?? '', photo: overPhoto, base, ends: endsOf(tracks, route),
       legend: visible.map((t) => ({ name: t.name, color: color(t.slot, theme) })),
       marks: (place ? [] : spots ?? []).flatMap((s, i) => (s.track.hidden.includes('map') ? [] : [{ at: s.at, text: String(i + 1) }])),

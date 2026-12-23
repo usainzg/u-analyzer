@@ -25,6 +25,13 @@ function calm(v: Float64Array): Float64Array {
   });
 }
 
+/** How many values are missing before each position. */
+function holes(v: Float64Array): Int32Array {
+  const out = new Int32Array(v.length + 1);
+  for (let i = 0; i < v.length; i++) out[i + 1] = out[i] + (v[i] === v[i] ? 0 : 1);
+  return out;
+}
+
 /**
  * How far a metric trails the reference when effort changes. Each four-minute window votes with its
  * best-matching delay and the median wins, so one bad patch cannot distort the answer.
@@ -38,10 +45,20 @@ export function responseLag(track: Track, reference: Track, channel: Channel, [f
   const first = Math.max(0, Math.ceil(from - origin)), last = Math.min(a.length, Math.floor(to - origin) + 1);
   const step = Math.max(60, Math.floor((last - first) / 200));
   const votes: number[] = [];
+  const holesA = holes(a), holesB = holes(b);
 
   for (let w = first; w + WINDOW <= last; w += step) {
+    // Without holes in either signal, the reference's own sums are the same for every delay.
+    const whole = holesA[w + WINDOW] === holesA[w];
+    let wa = 0, waa = 0;
+    if (whole) for (let i = w; i < w + WINDOW; i++) { wa += a[i]; waa += a[i] * a[i]; }
     const match = (lag: number) => {
+      const start = w + lag - shift;
       let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      if (whole && start >= 0 && start + WINDOW <= b.length && holesB[start + WINDOW] === holesB[start]) {
+        for (let i = 0; i < WINDOW; i++) { const y = b[start + i]; sb += y; sbb += y * y; sab += a[w + i] * y; }
+        n = WINDOW; sa = wa; saa = waa;
+      } else
       for (let i = w; i < w + WINDOW; i++) {
         const x = a[i], y = b[i + lag - shift];
         if (x !== x || y === undefined || y !== y) continue;

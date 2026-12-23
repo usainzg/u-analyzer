@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Accuracy } from './components/Accuracy';
 import { Battery } from './components/Battery';
 import { ChannelChart, type View } from './components/ChannelChart';
@@ -8,6 +8,7 @@ import { Elevation } from './components/Elevation';
 import { GpsAccuracy } from './components/GpsAccuracy';
 import { HeartRate } from './components/HeartRate';
 import { Insights } from './components/Insights';
+import { loadMap, TrackMap } from './components/LazyMap';
 import { Library } from './components/Library';
 import { Pace } from './components/Pace';
 import { PlanTest } from './components/PlanTest';
@@ -40,10 +41,7 @@ import {
 } from './lib/workouts';
 import { cleanMarksOf } from './lib/usage';
 
-// The map library is large, so load it only when a recording has GPS.
 const NO_VERDICTS: Record<string, string> = {};
-const loadMap = () => import('./components/TrackMap');
-const TrackMap = lazy(loadMap);
 
 const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', pace: 'Pace', battery: 'Battery', accuracy: 'Agreement', conditions: 'Conditions' } as const;
 type Tab = keyof typeof TABS;

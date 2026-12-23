@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Feature, FeatureCollection } from 'geojson';
 import type { StyleSpecification } from 'maplibre-gl';
 import { download, safeFileName } from '../lib/exporting';
-import { areasFor, cutLines, frame, HIDE_CHOICES, isHidden, type Box, type LonLat } from '../lib/hiding';
+import { areasFor, cutSources, frame, HIDE_CHOICES, isHidden, type Box } from '../lib/hiding';
 import type { LatLon } from '../lib/gps';
 import { dress, renderMap, SIZES, type Rendered, type Size } from '../lib/mapPicture';
 
@@ -36,24 +35,7 @@ export default function MapPicture({ job, onClose }: { job: PictureJob; onClose:
   useEffect(() => {
     const stop = new AbortController();
     setBase(null); setProblem('');
-    const sources = { ...job.style.sources }, left: LonLat[][] = [];
-    for (const id of ['paths', 'route']) {
-      const source = sources[id];
-      if (source?.type !== 'geojson' || typeof source.data === 'string') continue;
-      const data = source.data as FeatureCollection;
-      sources[id] = {
-        ...source, data: {
-          ...data, features: data.features.flatMap((f): Feature[] => {
-            const { geometry: g } = f;
-            const lines = g.type === 'MultiLineString' ? g.coordinates : g.type === 'LineString' ? [g.coordinates] : [];
-            if (!lines.length) return [];
-            const cut = cutLines(lines as LonLat[][], areas);
-            if (id === 'paths') for (const l of cut) left.push(l);
-            return [{ ...f, geometry: { type: 'MultiLineString', coordinates: cut } }];
-          }),
-        },
-      };
-    }
+    const { sources, tracks: left } = cutSources(job.style.sources, areas);
     const [w, s, e, n] = job.view;
     setEmpty(!left.flat().some(([x, y]) => x >= w && x <= e && y >= s && y <= n));
     renderMap({ ...job.style, sources }, job.exact ? job.view : frame(left, job.view), look.size, job.photo, stop.signal).then(
