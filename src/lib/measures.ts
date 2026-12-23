@@ -40,6 +40,14 @@ export const MEASURES: Measure[] = [
 
 export const show = (m: Measure, v: number | null) => (v === null ? '–' : `${v.toFixed(m.digits)}${m.unit === '%' ? '%' : ''}`);
 
+/** Positions of the best value as shown. Empty when fewer than two were measured, or all show the same. */
+export function bestOf(m: Measure, values: (number | null)[]): number[] {
+  const shown = values.flatMap((v) => (v === null ? [] : [Number(v.toFixed(m.digits))]));
+  if (shown.length < 2 || new Set(shown).size < 2) return [];
+  const best = m.higherIsBetter ? Math.max(...shown) : Math.min(...shown);
+  return values.flatMap((v, i) => (v !== null && Number(v.toFixed(m.digits)) === best ? [i] : []));
+}
+
 /** A device's identity across workouts, ignoring capitals. Leave the mode out where it cannot matter. */
 export const deviceKey = (r: Pick<DeviceResult, 'model' | 'mode'>, withMode = true) => JSON.stringify([r.model.toLowerCase(), withMode ? r.mode.toLowerCase() : '']);
 

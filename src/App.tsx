@@ -401,7 +401,7 @@ export function App() {
       </header>
 
       {!first ? (
-        <main className="welcome">
+        <main className={library.length ? 'welcome returning' : 'welcome'}>
           <h2>Which device got it right?</h2>
           <p>Add recordings of the same workout from two or more devices and see where they disagree.</p>
           <div className="dropzone">

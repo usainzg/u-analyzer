@@ -42,6 +42,7 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 - `src/lib/mapPicture.ts`: pictures of the map at a chosen size, with legend, scale and credits
 - `src/lib/hiding.ts`: keeps starts and finishes out of anything shared
 - `src/lib/report.ts`: the shareable one-page report, and hiding places in it
+- `src/lib/review.ts`: the shareable review page about one device, over every workout
 - `src/lib/pace.ts`: how steady, prompt and accurate a device's own pace is
 - `src/lib/conditions.ts`: where devices were worn, the checklist, and how even a comparison is
 - `src/lib/basemaps.ts`: map backgrounds

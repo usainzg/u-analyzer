@@ -2,7 +2,8 @@ import { CHECKS, unevenness, wearName, type TestNotes } from './conditions';
 import { clock, day, duration, unit, value } from './format';
 import { pathLengthOf, projector, type LatLon } from './gps';
 import { areasFor, dense, outside, routeEnds, type Point } from './hiding';
-import { GROUPS, MEASURES, show } from './measures';
+import { project } from './battery';
+import { bestOf, GROUPS, MEASURES, show } from './measures';
 import { color, dashed } from './palette';
 import type { DeviceResult } from './results';
 import type { Route } from './route';
@@ -20,7 +21,7 @@ export interface ReportOptions {
   note: boolean;
 }
 
-const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function trackLines(track: Track, project: (p: LatLon) => Point): Point[][] {
   const limit = gapLimit(track.time), out: Point[][] = [];
   let last = -Infinity;
@@ -106,11 +107,11 @@ export function chartSvg(tracks: Track[], channel: Channel, smoothing: number, p
     marks.map((s) => `<text x="${px(from + s).toFixed(1)}" y="${H - 6}" text-anchor="${s ? 'middle' : 'start'}">${duration(s, false)}</text>`).join('')}${paths.join('')}</svg>`;
 }
 
-const STYLE = `body{font:15px/1.5 system-ui,sans-serif;color:#191919;background:#fff;max-width:960px;margin:0 auto;padding:28px 20px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:30px 0 8px}p{margin:6px 0}
+export const STYLE = `body{font:15px/1.5 system-ui,sans-serif;color:#191919;background:#fff;max-width:960px;margin:0 auto;padding:28px 20px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:30px 0 8px}p{margin:6px 0}
 .m{color:#5f6563;font-size:13px}.k{display:flex;flex-wrap:wrap;gap:4px 20px;margin:12px 0;padding:0;list-style:none}.k svg{width:24px;height:8px;vertical-align:middle;margin-right:6px}
 svg{display:block;width:100%;height:auto}.k svg{display:inline-block}path{fill:none;stroke-linejoin:round}text{font-size:12px;fill:#5f6563}.s{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 8px;text-align:right;border-top:1px solid #dde2e0;vertical-align:top}th:first-child{text-align:left;font-weight:500}thead th{border:0}.t td,.t th{text-align:left}.g th{font-weight:700;padding-top:14px}
-.w{background:#fdf3dd;border-radius:8px;padding:8px 10px}section{break-inside:avoid}@media print{body{padding:0}}`;
+.w{background:#fdf3dd;border-radius:8px;padding:8px 10px}h3{font-size:15px;margin:14px 0 4px}ul{margin:6px 0}section{break-inside:avoid}@media print{body{padding:0}}`;
 
 const CHARTS: Channel[] = ['heartRate', 'speed', 'power', 'elevation'];
 
@@ -124,6 +125,14 @@ export function buildReport(
   const channels = CHARTS.filter((c) => (options.heart || c !== 'heartRate') && tracks.some((t) => t.channels[c]));
   const map = options.map ? mapSvg(tracks, route, options.hide, random) : null;
   const uneven = unevenness(tracks);
+  const cells = (m: (typeof MEASURES)[number]) => {
+    const values = results.map(m.of), best = bestOf(m, values);
+    return values.map((v, i) => `<td>${best.includes(i) ? `<b>${show(m, v)}</b>` : show(m, v)}</td>`).join('');
+  };
+  // Not marked as best: one workout leaves too much doubt, which the range shows.
+  const lasts = results.map((r) => (r.battery ? project(r.battery) : null));
+  const life = lasts.some(Boolean) ? `<tr><th scope="row">Full battery lasts <span class="m">about, h, with its range</span></th>${lasts.map((p) => `<td>${p ? `${Math.round(p.hours)}<br><span class="m">${Math.round(p.low)} ${p.high === null ? 'or more' : `to ${Math.round(p.high)}`}</span>` : '–'}</td>`).join('')}</tr>${
+    tracks.some((t) => t.batteryClaim) ? `<tr><th scope="row">Maker says <span class="m">h</span></th>${tracks.map((t) => `<td>${t.batteryClaim ?? '–'}</td>`).join('')}</tr>` : ''}` : '';
   const heads = tracks.map((t) => `<th scope="col">${esc(t.name)}</th>`).join('');
   const row = (label: string, cells: string[]) => (cells.some(Boolean) ? `<tr><th scope="row">${label}</th>${cells.map((c) => `<td>${esc(c) || '–'}</td>`).join('')}</tr>` : '');
   const about = [duration(to - from), options.date && `${day(from)}, ${clock(from)}`, route && `${(pathLengthOf(route.points) / 1000).toFixed(1)} km known route`].filter(Boolean).join(' · ');
@@ -132,8 +141,7 @@ export function buildReport(
 <ul class="k">${tracks.map((t) => `<li><svg viewBox="0 0 24 8"><path d="M0 4h24" ${stroke(t)} stroke-width="4"/></svg>${esc(t.name)}</li>`).join('')}</ul>
 ${map ? `<section><h2>Tracks</h2>${map}<p class="m">${route ? 'The grey band is the known route. ' : ''}${options.hide ? `Areas around each start and finish are hidden, by at least ${options.hide} m.` : ''}</p></section>` : options.map && tracks.some((t) => t.positions.some(Boolean)) ? '<section><h2>Tracks</h2><p class="m">The whole track lies in the hidden area around its start and finish.</p></section>' : ''}
 <section><h2>Results</h2>${measures.length ? `<div class="s"><table><thead><tr><th scope="col">Measure</th>${heads}</tr></thead><tbody>${
-    measures.map((m, i) => `${i && measures[i - 1].group === m.group ? '' : `<tr class="g"><th colspan="${tracks.length + 1}">${GROUPS[m.group]}</th></tr>`}<tr><th scope="row">${esc(m.label)} <span class="m">${esc(m.hint)}, ${m.higherIsBetter ? 'higher' : 'lower'} is better</span></th>${results.map((r) => `<td>${show(m, m.of(r))}</td>`).join('')}</tr>`).join('')
-  }</tbody></table></div>` : '<p>Nothing was measured. GPS results need a known route, and heart rate and pace need a reference.</p>'}<p class="m">One workout. Small differences mean little until they repeat.</p></section>
+    measures.map((m, i) => `${i && measures[i - 1].group === m.group ? '' : `<tr class="g"><th colspan="${tracks.length + 1}">${GROUPS[m.group]}</th></tr>`}<tr><th scope="row">${esc(m.label)} <span class="m">${esc(m.hint)}, ${m.higherIsBetter ? 'higher' : 'lower'} is better</span></th>${cells(m)}</tr>`).join('')}${life}</tbody></table></div>` : '<p>Nothing was measured. GPS results need a known route, and heart rate and pace need a reference.</p>'}<p class="m">The best value in each row is in bold. This is one workout: small differences mean little until they repeat.</p></section>
 <section><h2>Test conditions</h2><div class="s"><table class="t"><thead><tr><th></th>${heads}</tr></thead><tbody>${
     row('Worn on', tracks.map((t) => (t.wear ? wearName(t.wear) : '')))}${row('Device', tracks.map((t) => t.model.trim() || t.device || ''))}${row('GPS mode', tracks.map((t) => t.mode.trim()))}${row('Software', tracks.map((t) => t.firmware ?? ''))}${row('What was on', tracks.map((t) => marksOf(t).join(', ')))
   }</tbody></table></div>${uneven.map((u) => `<p class="w">${esc(u)}</p>`).join('')}${notes.checks.length ? `<ul>${notes.checks.map((c) => `<li>${esc(CHECKS[c])}</li>`).join('')}</ul>` : ''}${options.note && notes.note.trim() ? `<p>${esc(notes.note.trim()).replace(/\n/g, '<br>')}</p>` : ''}</section>
