@@ -10,6 +10,8 @@ export interface PictureJob {
   style: StyleSpecification;
   /** What the map shows. */
   view: Box;
+  /** Show just that, instead of framing the tracks in it. */
+  exact: boolean;
   title: string;
   photo: boolean;
   base: string;
@@ -26,6 +28,7 @@ export default function MapPicture({ job, onClose }: { job: PictureJob; onClose:
   const [title, setTitle] = useState(job.title);
   const [look, setLook] = useState(last);
   const [base, setBase] = useState<Rendered | null>(null);
+  const [empty, setEmpty] = useState(false);
   const [problem, setProblem] = useState('');
   const areas = useMemo(() => areasFor(job.ends, look.hide), [job, look.hide]);
   const change = (part: Partial<typeof last>) => setLook((l) => (last = { ...l, ...part }));
@@ -51,7 +54,9 @@ export default function MapPicture({ job, onClose }: { job: PictureJob; onClose:
         },
       };
     }
-    renderMap({ ...job.style, sources }, frame(left, job.view), look.size, job.photo, stop.signal).then(
+    const [w, s, e, n] = job.view;
+    setEmpty(!left.flat().some(([x, y]) => x >= w && x <= e && y >= s && y <= n));
+    renderMap({ ...job.style, sources }, job.exact ? job.view : frame(left, job.view), look.size, job.photo, stop.signal).then(
       (done) => { if (!stop.signal.aborted) setBase(done); },
       () => { if (!stop.signal.aborted) setProblem('The picture could not be made in this browser.'); });
     return () => stop.abort();
@@ -82,9 +87,10 @@ export default function MapPicture({ job, onClose }: { job: PictureJob; onClose:
       <div ref={shown} className="preview" role="img" aria-label="Preview of the picture" aria-busy={!base} />
       {!base && !problem && <p className="muted" role="status">Drawing the picture…</p>}
       {problem && <p className="warning" role="alert">{problem}</p>}
+      {empty && <p className="warning">{look.hide > 0 ? 'No tracks are left to show here, because this is close to a start or finish. Hide a smaller distance only if the place is not private.' : 'No tracks are in view here.'}</p>}
       {base?.partial && <p className="warning">Part of the background did not arrive. Close this and try again in a moment.</p>}
       <p className="muted">
-        It shows the tracks now in view on the map, so zoom and move the map first.
+        {job.exact ? 'It shows the place and a little around it.' : 'It shows the tracks now in view on the map, so zoom and move the map first.'}
         {job.base !== 'none' && ' The background shows real places, so check that nothing private is in view.'}
         {look.hide > 0 && ' Tracks near each start and finish are left out.'}
         {job.base === 'own' && ' Check that your tile provider allows publishing pictures, and add the credit it asks for.'}

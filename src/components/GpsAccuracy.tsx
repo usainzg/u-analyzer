@@ -5,6 +5,7 @@ import { gpsScore, otherDays, type Weights } from '../lib/gpsScore';
 import { gpsLag } from '../lib/lag';
 import { measureGps } from '../lib/results';
 import { dayVariation, lapsOf } from '../lib/routeResult';
+import type { Place } from '../lib/places';
 import { follow, OFF_ROUTE, type Route } from '../lib/route';
 import { SURROUNDINGS, type Section } from '../lib/sections';
 import { alignedData } from '../lib/series';
@@ -15,6 +16,7 @@ import { Chart, type Range } from './Chart';
 import { Corners } from './Corners';
 import { LapsCard } from './LapsCard';
 import { RoadCheck } from './RoadCheck';
+import { newPlace, Places } from './Places';
 import { ScoreCard } from './ScoreCard';
 import { RouteTools } from './RouteTools';
 import { Surroundings } from './Surroundings';
@@ -40,12 +42,19 @@ interface Props {
   library: WorkoutSummary[];
   weights: Weights;
   onWeights: (w: Weights) => void;
+  places: Place[];
+  onPlaces: (places: Place[]) => void;
+  verdicts: Record<string, string>;
+  onVerdict: (id: string, text: string) => void;
 }
 
-export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, onRoute, sections, onSections, lapLine, onLapLine, savedRoutes, workoutId, library, weights, onWeights }: Props) {
+export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, onRoute, sections, onSections, lapLine, onLapLine, savedRoutes, workoutId, library, weights, onWeights, places, onPlaces, verdicts, onVerdict }: Props) {
   const [referenceId, setReferenceId] = useState(ROUTE);
   const [draft, setDraft] = useState<LatLon[] | null>(null);
   const [placingLap, setPlacingLap] = useState(false);
+  const [placingSpot, setPlacingSpot] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  const [closeUp, setCloseUp] = useState<Place | null>(null);
   const [limit, setLimit] = useState(10);
   const [hidden, setHidden] = useState<string[]>([]);
   // The route is the default reference whenever there is one.
@@ -87,15 +96,19 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
         <TrackMap tracks={tracks} range={view.range} bounds={bounds} theme={view.theme} onToggle={onToggleMap} spots={listed}
           route={draft ?? points} lapLine={lapLine ?? (found && found.laps.length > 1 ? found.line : null)}
           placing={draft ? 'route' : 'lap'}
-          onPlace={draft ? (p) => setDraft((d) => [...(d ?? []), p]) : placingLap ? (p) => { onLapLine(p); setPlacingLap(false); } : undefined} />
+          onPlace={draft ? (p) => setDraft((d) => [...(d ?? []), p]) : placingLap ? (p) => { onLapLine(p); setPlacingLap(false); }
+            : placingSpot ? (p) => { const place = newPlace(p); onPlaces([...places, place]); setAdded(place.id); setPlacingSpot(false); } : undefined}
+          places={places} closeUp={closeUp} onCloseUp={() => setCloseUp(null)} />
       </Suspense>
       <div className="stack">
-        <RouteTools route={route} draft={draft} saved={savedRoutes} onDraft={(d) => { setDraft(d); setPlacingLap(false); }}
+        <RouteTools route={route} draft={draft} saved={savedRoutes} onDraft={(d) => { setDraft(d); setPlacingLap(false); setPlacingSpot(false); }}
           onRoute={(next) => { if (next && next.points !== route?.points) setReferenceId(ROUTE); onRoute(next); }} />
         {!comparable && <section className="card"><p>Add a second recording with GPS, or a known route, to measure accuracy.</p></section>}
         <LapsCard tracks={tracks} errors={errors} found={found} view={view} chosenLine={lapLine !== null}
-          placing={placingLap} onPlacing={(on) => { setPlacingLap(on); if (on) setDraft(null); }} onAutomatic={() => onLapLine(null)} />
+          placing={placingLap} onPlacing={(on) => { setPlacingLap(on); if (on) { setDraft(null); setPlacingSpot(false); } }} onAutomatic={() => onLapLine(null)} />
         {known && <ScoreCard rows={scoreRows} weights={weights} onWeights={onWeights} theme={view.theme} />}
+        {comparable && <Places tracks={tracks} errors={errors} reference={reference} route={known} view={view} places={places} onPlaces={onPlaces}
+          verdicts={verdicts} onVerdict={onVerdict} added={added} placing={placingSpot} onPlacing={(on) => { setPlacingSpot(on); if (on) { setDraft(null); setPlacingLap(false); } }} onPicture={setCloseUp} />}
         {known && <Corners tracks={tracks} route={known} laps={found} view={view} at={at} />}
         {comparable && <>
         <section className="card">

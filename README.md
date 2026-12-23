@@ -37,6 +37,7 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 - `src/lib/usage.ts`: what was switched on, and what it costs in battery
 - `src/lib/corners.ts`: sharp turns on a known route, and the error in them
 - `src/lib/roads.ts`: roads from OpenStreetMap, and tracks that follow them too neatly
+- `src/lib/places.ts`: key places, and each device's error at them on every run
 - `src/lib/mapPicture.ts`: pictures of the map at a chosen size, with legend, scale and credits
 - `src/lib/hiding.ts`: keeps starts and finishes out of anything shared
 - `src/lib/report.ts`: the shareable one-page report, and hiding places in it

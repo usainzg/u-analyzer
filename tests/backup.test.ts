@@ -15,6 +15,11 @@ describe('full backup', () => {
     return { all, load: async (id: string) => all.get(id), save: async (x: Workout) => { all.set(x.id, x); } };
   };
   const workout = (n: number, savedAt: number) => ({ ...toWorkout(`00000000-0000-4000-8000-00000000000${n}`, `Ride ñ ${n}`, 0, [track(2, { batteryStart: 90, batteryEnd: 80 })], { heartSlot: 0 }), savedAt });
+  it('carries key places', async () => {
+    const places = [{ id: 'p', name: 'Bridge', at: [45, 5] as [number, number], radius: 50 }];
+    const { file } = await packAll([], {}, async () => undefined, places);
+    expect((await restoreAll(file, async () => undefined, async () => undefined)).places).toEqual(places);
+  });
   it('restores everything elsewhere, with names', async () => {
     const from = store(workout(1, 1000), workout(2, 2000)), to = store();
     const { file, saved } = await packAll([...from.all.keys()], { s: 'Strap' }, from.load);

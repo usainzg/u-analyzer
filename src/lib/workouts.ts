@@ -1,5 +1,6 @@
 import { NO_NOTES, readNotes, readWear, type TestNotes } from './conditions';
 import { cleanMarks } from './usage';
+import { readPlaces, type Place } from './places';
 import { MAX_TRACKS } from './palette';
 import type { LatLon } from './gps';
 import { MAX_ROUTE_POINTS, validPoint, type Route } from './route';
@@ -121,11 +122,11 @@ function base64(bytes: Uint8Array): string {
   return btoa(text);
 }
 
-export async function packWorkout(w: Workout): Promise<string> {
+export async function packWorkout(w: Workout, places: Place[] = []): Promise<string> {
   const files = await Promise.all(w.files.map(async (f) => ({
     fileName: f.fileName, settings: f.settings, data: base64(new Uint8Array(await f.data.arrayBuffer())),
   })));
-  return JSON.stringify({ format: FORMAT, version: 1, id: w.id, savedAt: w.savedAt, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, speedSlot: w.speedSlot ?? null, notes: w.notes ?? NO_NOTES, files });
+  return JSON.stringify({ format: FORMAT, version: 1, id: w.id, savedAt: w.savedAt, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, speedSlot: w.speedSlot ?? null, notes: w.notes ?? NO_NOTES, ...(places.length && { places }), files });
 }
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback);
@@ -195,5 +196,8 @@ export function unpackWorkout(source: string, keepIdentity = false): Workout {
     notes: readNotes(raw.notes),
   };
 }
+
+/** Key places that came with a workout file. */
+export const packedPlaces = (source: string) => readPlaces((JSON.parse(source) as { places?: unknown }).places);
 
 export const isPacked = (start: string) => FORMATS.some((f) => start.trimStart().startsWith(`{"format":"${f}"`));

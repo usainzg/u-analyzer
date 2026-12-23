@@ -95,6 +95,12 @@ export function cutLines(lines: LonLat[][], areas: Area[]): LonLat[][] {
 
 export type Box = [west: number, south: number, east: number, north: number];
 
+/** A box reaching some metres every way from a place. */
+export function around([lat, lon]: LatLon, metres: number): Box {
+  const y = metres * METRE, x = y / Math.cos((lat * Math.PI) / 180);
+  return [lon - x, lat - y, lon + x, lat + y];
+}
+
 /**
  * The part of a view that has tracks in it, so a picture is not mostly empty. Give it lines already cut:
  * the edge of a frame around whole tracks could point at the place being hidden.
