@@ -65,7 +65,7 @@ export const CHANNEL_INFO: Record<Channel, { label: string; unit: string; digits
   power: { label: 'Power', unit: 'W', digits: 0 },
   powerLeft: { label: 'Left leg power', unit: 'W', digits: 0 },
   powerRight: { label: 'Right leg power', unit: 'W', digits: 0 },
-  cadence: { label: 'Cadence', unit: 'rpm', digits: 0 },
+  cadence: { label: 'Cadence', unit: 'per min', digits: 0 },
   speed: { label: 'Speed', unit: 'km/h', digits: 1 },
   elevation: { label: 'Elevation', unit: 'm', digits: 0 },
   distance: { label: 'Distance', unit: 'km', digits: 2 },
