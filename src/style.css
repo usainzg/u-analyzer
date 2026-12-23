@@ -89,6 +89,8 @@ td small { display: block; font-weight: 400; }
 .report h2 { font-size: 18px; }
 .report .title { width: min(340px, 100%); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 .report iframe { flex: 1; min-height: 200px; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #ffffff; }
+.picture-dialog .preview { flex: 1; min-height: 160px; display: grid; place-items: center; overflow: hidden; background: var(--page); border-radius: 8px; }
+.picture-dialog canvas { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
 .plan { width: 100%; text-align: left; }
 .roads td .link { padding: 0; font-size: 13px; }
 .trend .change, .projected .change { stroke: var(--muted); stroke-dasharray: 4 4; }

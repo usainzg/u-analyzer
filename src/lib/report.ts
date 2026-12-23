@@ -1,6 +1,7 @@
 import { CHECKS, unevenness, wearName, type TestNotes } from './conditions';
 import { clock, day, duration, unit, value } from './format';
 import { pathLengthOf, projector, type LatLon } from './gps';
+import { areasFor, dense, outside, routeEnds, type Point } from './hiding';
 import { GROUPS, MEASURES, show } from './measures';
 import { color, dashed } from './palette';
 import type { DeviceResult } from './results';
@@ -8,9 +9,6 @@ import type { Route } from './route';
 import { chartData, gapLimit, timeBounds } from './series';
 import { CHANNEL_INFO, type Channel, type Track } from './types';
 import { marksOf } from './usage';
-
-type Point = [x: number, y: number];
-export interface Circle { at: Point; radius: number }
 
 export interface ReportOptions {
   title: string;
@@ -23,54 +21,6 @@ export interface ReportOptions {
 }
 
 const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const near = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-
-/**
- * Areas covering at least `hide` metres around every place. Each is moved at random, since the middle of
- * a circle can be worked out from where the tracks stop, and would otherwise be the front door.
- */
-export function hiddenAreas(places: Point[], hide: number, random = Math.random): Circle[] {
-  if (!hide) return [];
-  const out: Circle[] = [];
-  for (const p of places) {
-    if (out.some((c) => near(c.at, p) + hide <= c.radius)) continue;
-    const angle = random() * 2 * Math.PI, shift = hide * (0.2 + 0.6 * random());
-    out.push({ at: [p[0] + shift * Math.cos(angle), p[1] + shift * Math.sin(angle)], radius: hide * 1.8 });
-  }
-  return out;
-}
-
-/** Lines cut wherever they touch a hidden area. */
-export function outside(lines: Point[][], areas: Circle[]): Point[][] {
-  const touches = (a: Point, b: Point) => areas.some(({ at, radius }) => {
-    const dx = b[0] - a[0], dy = b[1] - a[1], size = dx * dx + dy * dy;
-    const k = size ? Math.min(1, Math.max(0, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / size)) : 0;
-    return near(at, [a[0] + k * dx, a[1] + k * dy]) <= radius;
-  });
-  const out: Point[][] = [];
-  for (const line of lines) {
-    let run: Point[] = [];
-    const close = () => { if (run.length > 1) out.push(run); run = []; };
-    for (const p of line) {
-      if (touches(p, p)) { close(); continue; }
-      if (run.length && touches(run[run.length - 1], p)) close();
-      run.push(p);
-    }
-    close();
-  }
-  return out;
-}
-
-/** Points every few metres, so cutting a long straight does not remove all of it. */
-function dense(line: Point[]): Point[] {
-  return line.flatMap((p, i) => {
-    const next = line[i + 1];
-    if (!next) return [p];
-    const n = Math.min(2000, Math.ceil(near(p, next) / 10)) || 1;
-    return Array.from({ length: n }, (_, k): Point => [p[0] + ((next[0] - p[0]) * k) / n, p[1] + ((next[1] - p[1]) * k) / n]);
-  });
-}
-
 function trackLines(track: Track, project: (p: LatLon) => Point): Point[][] {
   const limit = gapLimit(track.time), out: Point[][] = [];
   let last = -Infinity;
@@ -92,8 +42,7 @@ export function mapSvg(tracks: Track[], route: Route | null, hide: number, rando
   const project = projector(first);
   const drawn = tracks.map((track) => ({ track, lines: trackLines(track, project) })).filter((d) => d.lines.length);
   const path = route ? route.points.map(project) : [];
-  const ends = (line: Point[]) => (line.length ? [line[0], line[line.length - 1]] : []);
-  const areas = hiddenAreas([...drawn.flatMap((d) => ends(d.lines.flat())), ...ends(path)], hide, random);
+  const areas = areasFor(routeEnds(tracks, route), hide, random).map((a) => ({ at: project(a.at), radius: a.radius }));
   const shown = drawn.map((d) => ({ track: d.track, lines: outside(d.lines, areas) }));
   const known = outside(path.length > 1 ? [dense(path)] : [], areas);
   const all = [...shown.flatMap((s) => s.lines), ...known].flat();
