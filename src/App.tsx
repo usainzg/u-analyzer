@@ -42,7 +42,8 @@ import { cleanMarksOf } from './lib/usage';
 
 // The map library is large, so load it only when a recording has GPS.
 const NO_VERDICTS: Record<string, string> = {};
-const TrackMap = lazy(() => import('./components/TrackMap'));
+const loadMap = () => import('./components/TrackMap');
+const TrackMap = lazy(loadMap);
 
 const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', pace: 'Pace', battery: 'Battery', accuracy: 'Agreement', conditions: 'Conditions' } as const;
 type Tab = keyof typeof TABS;
@@ -197,6 +198,8 @@ export function App() {
     if (!files.length) return;
     setBusy(true);
     setNotice('');
+    // Fetched while the files are read, instead of after.
+    loadMap().catch(() => {});
     const errors: string[] = [];
     const added: Track[] = [];
     for (const file of files) {
@@ -327,6 +330,7 @@ export function App() {
 
   const openSaved = async (id: string) => {
     setBusy(true);
+    loadMap().catch(() => {});
     try {
       const workout = await loadWorkout(id);
       if (!workout) throw new Error('It is no longer in this browser.');

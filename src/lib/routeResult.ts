@@ -1,3 +1,4 @@
+import { middleOf } from './numbers';
 import { cornerResult, type CornerResult } from './corners';
 import { pathLengthOf, type LatLon } from './gps';
 import { findLaps, repeatability, type Laps, type Repeatability } from './laps';
@@ -64,7 +65,6 @@ export function lengthErrors(track: Track, matches: (RouteMatch | null)[]): Pick
   };
 }
 
-const middle = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 
 export function routeResult(route: Route, track: Track, laps: Laps | null): RouteResult | null {
   return remember(track.positions, 'route', [route.points, laps, track.offset, track.channels.distance], () => {
@@ -79,7 +79,7 @@ export function routeResult(route: Route, track: Track, laps: Laps | null): Rout
       laps: laps && laps.laps.length > 1 ? repeatabilityOf(track, laps)?.median ?? null : null,
       ...lengthErrors(track, matches),
       corners: cornerResult(route, track, matches),
-      profile: parts.map((p) => (p.length ? Math.round(middle(p) * 10) / 10 : null)),
+      profile: parts.map((p) => (p.length ? Math.round(middleOf(p) * 10) / 10 : null)),
     };
   });
 }
@@ -91,5 +91,5 @@ export function dayVariation(one: RouteResult['profile'], others: RouteResult['p
     const all = others.map((o) => o[i]).filter((o): o is number => o !== null).map((o) => Math.abs(o - v)).sort((a, b) => a - b);
     return all.length ? [all[Math.floor((all.length - 1) / 2)]] : [];
   });
-  return apart.length >= 20 ? middle(apart) : null;
+  return apart.length >= 20 ? middleOf(apart) : null;
 }

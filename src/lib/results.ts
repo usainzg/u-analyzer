@@ -1,3 +1,4 @@
+import { middleOf } from './numbers';
 import type { Wear } from './conditions';
 import { batteryResult, type BatteryResult } from './battery';
 import { elevationResult, revisits, sharedSpan, type ElevationResult } from './elevation';
@@ -35,7 +36,7 @@ export interface DeviceResult extends Score {
 
 export interface Setup { route: Route | null; sections: Section[]; lapLine: LatLon | null; heartSlot: number | null; speedSlot: number | null }
 
-const middle = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : null);
+const middle = (v: number[]) => (v.length ? middleOf(v) : null);
 
 type GpsResult = Pick<DeviceResult, 'file' | 'model' | 'mode' | 'places' | 'route' | 'claimed'>;
 

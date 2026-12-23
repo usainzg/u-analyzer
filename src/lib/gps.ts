@@ -1,3 +1,4 @@
+import { firstAtLeast, ordered } from './numbers';
 import { missing, type Span } from './analysis';
 import { gapLimit } from './series';
 import type { Track, Values } from './types';
@@ -68,8 +69,15 @@ export function pathLengthOf(points: LatLon[]): number {
 const isInside = (t: number, spans: Span[]) => spans.some(([from, to]) => t >= from && t <= to);
 
 /** Length of the recorded track in metres, straight across any gaps. */
-export const pathLength = (track: Track, span: Span) =>
-  pathLengthOf(track.positions.filter((p, i): p is LatLon => p !== null && isInside(track.time[i] + track.offset, [span])));
+export function pathLength(track: Track, span: Span): number {
+  const points: LatLon[] = [];
+  for (let i = firstAtLeast(track.time, span[0] - track.offset - 1); i < track.time.length; i++) {
+    const p = track.positions[i], t = track.time[i] + track.offset;
+    if (t > span[1]) break;
+    if (p && t >= span[0]) points.push(p);
+  }
+  return pathLengthOf(points);
+}
 
 export interface ErrorSummary {
   count: number;
@@ -83,7 +91,7 @@ export interface ErrorSummary {
 export const MIN_FIXES = 30;
 
 export function summarise(track: Track, values: Values, spans: Span[]): ErrorSummary | null {
-  const inside = values.filter((v, i): v is number => v !== null && isInside(track.time[i] + track.offset, spans)).sort((a, b) => a - b);
+  const inside = ordered(values.filter((v, i): v is number => v !== null && isInside(track.time[i] + track.offset, spans)));
   if (inside.length < MIN_FIXES) return null;
   const at = (q: number) => inside[Math.min(inside.length - 1, Math.floor(q * inside.length))];
   return {

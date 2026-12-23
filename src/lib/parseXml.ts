@@ -1,43 +1,42 @@
+import { attribute, readXml, textOf, type Node } from './readXml';
 import { buildRecording, type Sample } from './recording';
 import type { Recording } from './types';
 
-// Vendors use different prefixes for the same extension, so match on local names only.
-const all = (el: Document | Element, name: string) => [...el.getElementsByTagNameNS('*', name)];
-const text = (el: Document | Element, name: string) => all(el, name)[0]?.textContent?.trim() || null;
+function all(root: Node, name: string, out: Node[] = []): Node[] {
+  for (const n of root.children) { if (n.name === name) out.push(n); all(n, name, out); }
+  return out;
+}
+function first(root: Node, name: string): Node | undefined {
+  for (const n of root.children) { const found = n.name === name ? n : first(n, name); if (found) return found; }
+}
+const words = (n: Node | undefined) => (n && textOf(n).trim()) || null;
 
 /** The first element of each name inside a point. One visit, because long files have tens of thousands of points. */
-function contents(point: Element): Map<string, Element> {
-  const found = new Map<string, Element>();
-  const visit = (parent: Element) => {
-    for (let el = parent.firstElementChild; el; el = el.nextElementSibling) {
-      if (!found.has(el.localName)) found.set(el.localName, el);
-      visit(el);
-    }
-  };
+function contents(point: Node): Map<string, Node> {
+  const found = new Map<string, Node>();
+  const visit = (parent: Node) => { for (const n of parent.children) { if (!found.has(n.name)) found.set(n.name, n); visit(n); } };
   visit(point);
   return found;
 }
 
-function firstNumber(from: Element | Map<string, Element>, ...names: string[]): number | null {
+function firstNumber(from: Node | Map<string, Node>, ...names: string[]): number | null {
   for (const name of names) {
-    const t = from instanceof Map ? from.get(name)?.textContent?.trim() || null : text(from, name);
+    const t = words(from instanceof Map ? from.get(name) : first(from, name));
     if (t !== null && Number.isFinite(Number(t))) return Number(t);
   }
   return null;
 }
 const scale = (v: number | null, k: number) => (v === null ? null : v * k);
-const seconds = (from: Map<string, Element>, name: string) => Date.parse(from.get(name)?.textContent?.trim() ?? '') / 1000;
+const seconds = (from: Map<string, Node>, name: string) => Date.parse(words(from.get(name)) ?? '') / 1000;
 
 export function parseXml(source: string): Recording {
-  const doc = new DOMParser().parseFromString(source.replace(/^\uFEFF?\s*/, ''), 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('This file is damaged: its XML is not valid.');
-  const root = doc.documentElement.localName;
-  if (root === 'TrainingCenterDatabase') return parseTcx(doc);
-  if (root === 'gpx') return parseGpx(doc);
+  const root = readXml(source);
+  if (root.name === 'TrainingCenterDatabase') return parseTcx(root);
+  if (root.name === 'gpx') return parseGpx(root);
   throw new Error('This XML file is neither TCX nor GPX.');
 }
 
-function parseTcx(doc: Document): Recording {
+function parseTcx(doc: Node): Recording {
   const samples = all(doc, 'Trackpoint').map((point): Sample => {
     const p = contents(point), hr = p.get('HeartRateBpm');
     return {
@@ -52,22 +51,23 @@ function parseTcx(doc: Document): Recording {
       distance: scale(firstNumber(p, 'DistanceMeters'), 1e-3),
     };
   });
-  const creator = all(doc, 'Creator')[0];
+  const creator = first(doc, 'Creator');
+  const activity = first(doc, 'Activity');
   return buildRecording(samples, {
     format: 'TCX',
-    device: creator ? text(creator, 'Name') : null,
+    device: creator ? words(first(creator, 'Name')) : null,
     firmware: creator && firstNumber(creator, 'VersionMajor') !== null ? `${firstNumber(creator, 'VersionMajor')}.${firstNumber(creator, 'VersionMinor') ?? 0}` : null,
-    sport: all(doc, 'Activity')[0]?.getAttribute('Sport') ?? null,
+    sport: activity ? attribute(activity, 'Sport') : null,
   });
 }
 
-function parseGpx(doc: Document): Recording {
+function parseGpx(doc: Node): Recording {
   const samples = all(doc, 'trkpt').map((point): Sample => {
     const p = contents(point);
     return {
       time: seconds(p, 'time'),
-      lat: Number(point.getAttribute('lat') ?? NaN),
-      lon: Number(point.getAttribute('lon') ?? NaN),
+      lat: Number(attribute(point, 'lat') ?? NaN),
+      lon: Number(attribute(point, 'lon') ?? NaN),
       heartRate: firstNumber(p, 'hr', 'heartrate'),
       power: firstNumber(p, 'power', 'PowerInWatts'),
       cadence: firstNumber(p, 'cad', 'cadence'),
@@ -76,10 +76,10 @@ function parseGpx(doc: Document): Recording {
       distance: null,
     };
   });
-  const track = all(doc, 'trk')[0];
+  const track = first(doc, 'trk');
   return buildRecording(samples, {
     format: 'GPX',
-    device: doc.documentElement.getAttribute('creator'),
-    sport: track ? text(track, 'type') : null,
+    device: attribute(doc, 'creator'),
+    sport: track ? words(first(track, 'type')) : null,
   });
 }

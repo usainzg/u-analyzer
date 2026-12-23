@@ -141,13 +141,14 @@ export function placeReport(place: Place, tracks: Track[], errors: Map<Track, Va
   const spans = candidates.reduce((a, b) => (total(b) > total(a) + 1 ? b : a), []);
   const results = [...errors].map(([track, values]): PlaceResult => {
     const good: number[] = [], limit = gapLimit(track.time);
-    let away = 0, missing = 0, last = -1;
+    let away = 0, missing = 0, last = -1, next = 0;
     track.positions.forEach((p, i) => {
       if (!p) return;
       const t = track.time[i] + track.offset;
-      if (spans.some(([a, b]) => t >= a && t <= b)) { if (values[i] === null) away++; else good.push(values[i]!); }
+      while (next < spans.length && spans[next][1] < t) next++;
+      if (next < spans.length && t >= spans[next][0]) { if (values[i] === null) away++; else good.push(values[i]!); }
       const from = last < 0 ? t : track.time[last] + track.offset;
-      if (t - from > limit && Math.hypot(...projector(track.positions[last]!)(p)) > 20) {
+      if (last >= 0 && t - from > limit && Math.hypot(...projector(track.positions[last]!)(p)) > 20) {
         for (const [a, b] of spans) missing += Math.max(0, Math.min(b, t) - Math.max(a, from));
       }
       last = i;

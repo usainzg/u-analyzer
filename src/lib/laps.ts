@@ -1,3 +1,4 @@
+import { firstAtLeast, ordered } from './numbers';
 import type { Span } from './analysis';
 import { pathLength, projector, type LatLon } from './gps';
 import { routeDeviation, type Route } from './route';
@@ -112,8 +113,11 @@ export function findLaps(track: Track, line: LatLon | null): Laps | null {
 
 /** The part of a recording within a span. */
 export function cut(track: Track, [from, to]: Span): Track {
-  const keep = track.time.map((t, i) => (t + track.offset >= from && t + track.offset <= to ? i : -1)).filter((i) => i >= 0);
-  return { ...track, channels: {}, time: keep.map((i) => track.time[i]), positions: keep.map((i) => track.positions[i]) };
+  let start = firstAtLeast(track.time, from - track.offset);
+  while (start < track.time.length && track.time[start] + track.offset < from) start++;
+  let end = start;
+  while (end < track.time.length && track.time[end] + track.offset <= to) end++;
+  return { ...track, channels: {}, time: track.time.slice(start, end), positions: track.positions.slice(start, end) };
 }
 
 export interface Repeatability {
@@ -128,7 +132,7 @@ export interface Repeatability {
 
 /** Value at a fraction of the way through the sorted list. */
 export function quantileOf(values: number[], q: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = ordered(values);
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 }
 
@@ -142,10 +146,20 @@ export function apart(parts: Track[]): number[][] {
   return parts.map((part, i) => {
     if (!usable[i]) return [];
     const against = paths.filter((_, j) => j !== i && usable[j]).map((path) => routeDeviation(path, part));
-    return part.positions.flatMap((_, n) => {
-      const all = against.map((v) => v[n]).filter((v): v is number => v !== null).sort((a, b) => a - b);
-      return all.length ? [all[Math.floor((all.length - 1) / 2)]] : [];
-    });
+    const out: number[] = [], all = new Float64Array(against.length);
+    for (let n = 0; n < part.positions.length; n++) {
+      let count = 0;
+      for (const values of against) {
+        const v = values[n];
+        if (v === null) continue;
+        // Only a few at a time, so each is slid into place.
+        let at = count++;
+        for (; at > 0 && all[at - 1] > v; at--) all[at] = all[at - 1];
+        all[at] = v;
+      }
+      if (count) out.push(all[Math.floor((count - 1) / 2)]);
+    }
+    return out;
   });
 }
 

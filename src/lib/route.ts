@@ -33,7 +33,11 @@ export const validPoint = (p: unknown): p is LatLon =>
 export const routeLength = (route: Route) => pathLengthOf(route.points);
 
 /** Metres from each fix to the route, or null without a fix or when off the route altogether. */
-export const routeDeviation = (route: Route, track: Track): Values => followRoute(route, track).map((m) => m && m.distance);
+export function routeDeviation(route: Route, track: Track): Values {
+  const out: Values = new Array(track.time.length).fill(null);
+  walk(route, track, (i, distance) => { out[i] = distance; });
+  return out;
+}
 
 /** The same as below, kept for the workout's own route because several results need it. */
 export const follow = (route: Route, track: Track) => remember(track.positions, 'follow', [route.points, route.elevations], () => followRoute(route, track));
@@ -76,8 +80,19 @@ function shapeOf(route: Route): Shape | null {
 
 /** Where on the route each fix belongs, or null without a fix or when off the route altogether. */
 export function followRoute(route: Route, track: Track): (RouteMatch | null)[] {
+  const out: (RouteMatch | null)[] = new Array(track.time.length).fill(null);
+  walk(route, track, (i, distance, right, along, advance, elevation) => {
+    out[i] = { distance, side: right ? distance : -distance, along, advance, elevation };
+  });
+  return out;
+}
+
+type Found = (index: number, distance: number, right: boolean, along: number, advance: number | null, elevation: number | null) => void;
+
+/** Follows a track along the route, reporting every fix that is on it. */
+function walk(route: Route, track: Track, found: Found) {
   const shape = remember(route.points, 'shape', [route.elevations], () => shapeOf(route));
-  if (!shape) return track.time.map(() => null);
+  if (!shape) return;
   const { project, x: ax, y: ay, dx, dy, length, from, heights, loop, round } = shape;
   const count = dx.length;
 
@@ -111,8 +126,8 @@ export function followRoute(route: Route, track: Track): (RouteMatch | null)[] {
   let placed = false, k = 0, along = 0;
   let lastX = 0, lastY = 0, lost = 0;
   let before: number | null = null;
-  return track.positions.map((p): RouteMatch | null => {
-    if (!p) return null;
+  track.positions.forEach((p, i) => {
+    if (!p) return;
     const [x, y] = project(p);
     if (!placed) anywhere(x, y);
     else {
@@ -128,14 +143,14 @@ export function followRoute(route: Route, track: Track): (RouteMatch | null)[] {
     placed = true;
     k = bestK; along = bestAlong; lastX = x; lastY = y;
     const distance = Math.sqrt(best);
-    if (distance > OFF_ROUTE) { before = null; return null; }
+    if (distance > OFF_ROUTE) { before = null; return; }
     const progress = from[k] + along * length[k];
     let advance = before === null ? null : progress - before;
     // Crossing the start of a loop is a small step, not a whole round backwards.
     if (advance !== null && loop && Math.abs(advance) > round / 2) advance -= Math.sign(advance) * round;
     before = progress;
     const right = dy[k] * (x - ax[k]) - dx[k] * (y - ay[k]) >= 0;
-    return { distance, side: right ? distance : -distance, along: progress, advance, elevation: heights && heights[k] + along * (heights[k + 1] - heights[k]) };
+    found(i, distance, right, progress, advance, heights && heights[k] + along * (heights[k + 1] - heights[k]));
   });
 }
 
