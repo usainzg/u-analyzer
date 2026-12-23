@@ -43,6 +43,7 @@ function parseTcx(doc: Document): Recording {
   return buildRecording(samples, {
     format: 'TCX',
     device: creator ? text(creator, 'Name') : null,
+    firmware: creator && firstNumber(creator, 'VersionMajor') !== null ? `${firstNumber(creator, 'VersionMajor')}.${firstNumber(creator, 'VersionMinor') ?? 0}` : null,
     sport: all(doc, 'Activity')[0]?.getAttribute('Sport') ?? null,
   });
 }

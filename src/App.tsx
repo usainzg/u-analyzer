@@ -1,15 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Accuracy } from './components/Accuracy';
-import { BatteryChart } from './components/BatteryChart';
+import { Battery } from './components/Battery';
 import { ChannelChart, type View } from './components/ChannelChart';
 import type { Range } from './components/Chart';
 import { DayToDay, dayGroups } from './components/DayToDay';
+import { Elevation } from './components/Elevation';
 import { GpsAccuracy } from './components/GpsAccuracy';
+import { HeartRate } from './components/HeartRate';
 import { Library } from './components/Library';
 import { Scoreboard } from './components/Scoreboard';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
 import { withLegs } from './lib/analysis';
+import { isBackup, loadBackedUp, packAll, restoreAll, saveBackedUp } from './lib/backup';
 import { routeKey } from './lib/consistency';
 import { download, safeFileName, toCsv } from './lib/exporting';
 import { day } from './lib/format';
@@ -19,20 +22,22 @@ import { isFootSport } from './lib/recording';
 import type { LatLon } from './lib/gps';
 import type { Route } from './lib/route';
 import { sampleFiles, sampleRoute, sampleSections } from './lib/sample';
-import { scoreWorkout } from './lib/scoreboard';
+import { measureWorkout, RESULTS_VERSION } from './lib/results';
 import type { Section } from './lib/sections';
 import { loadSensorNames, saveSensorNames } from './lib/sensors';
 import { timeBounds } from './lib/series';
 import { suggestOffset, type OffsetSuggestion } from './lib/suggestOffset';
 import { CHANNELS, type Channel, type Track } from './lib/types';
 import {
-  deleteWorkout, isPacked, listWorkouts, loadWorkout, packWorkout, saveWorkout, toWorkout, unpackWorkout,
+  deleteWorkout, isPacked, listWorkouts, loadWorkout, packWorkout, saveResults, saveWorkout, signature, toWorkout, unpackWorkout,
   type Workout, type WorkoutSummary,
 } from './lib/workouts';
 
 // The map library is large, so load it only when a recording has GPS.
 const TrackMap = lazy(() => import('./components/TrackMap'));
 
+const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', battery: 'Battery', accuracy: 'Agreement' } as const;
+type Tab = keyof typeof TABS;
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 const message = (e: unknown) => (e instanceof Error ? e.message : 'could not be read.');
@@ -42,7 +47,7 @@ const pairKey = (a: Track, b: Track) => `${a.id}>${b.id}`;
 export function App() {
   const [stored, setTracks] = useState<Track[]>([]);
   const tracks = useMemo(() => stored.map(withLegs), [stored]);
-  const [tab, setTab] = useState<'overlay' | 'accuracy' | 'gps'>('overlay');
+  const [tab, setTab] = useState<Tab>('overlay');
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -58,6 +63,12 @@ export function App() {
   const [route, setRoute] = useState<Route | null>(null);
   const [sections, setSections] = useState<Section[]>([]);
   const [lapLine, setLapLine] = useState<LatLon | null>(null);
+  const [heartSlot, setHeartSlot] = useState<number | null>(null);
+  const [backedUp, setBackedUp] = useState(loadBackedUp);
+  const [notice, setNotice] = useState('');
+  const [measuring, setMeasuring] = useState(0);
+  /** What is already in storage, so merely opening a workout does not count as changing it. */
+  const inStorage = useRef('');
   const [isSample, setIsSample] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'failed'>('saved');
   const [library, setLibrary] = useState<WorkoutSummary[]>([]);
@@ -77,6 +88,7 @@ export function App() {
     setRoute(w.route ?? null);
     setSections(w.sections ?? []);
     setLapLine(w.lapLine ?? null);
+    setHeartSlot(w.heartSlot ?? null);
     setIsSample(false);
     setZoom(null);
     setPace(null);
@@ -90,21 +102,43 @@ export function App() {
 
   const persist = useCallback(async () => {
     if (!stored.length || isSample) return;
+    const workout = toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot });
+    const now = `${workoutId} ${signature(workout)}`;
+    if (now === inStorage.current) return;
     setSaveState('saving');
     try {
-      await saveWorkout({
-        ...toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine }),
-        scores: scoreWorkout(stored, route, sections),
-      });
+      await saveWorkout({ ...workout, scores: measureWorkout(stored, { route, sections, lapLine, heartSlot }), measured: RESULTS_VERSION });
+      inStorage.current = now;
       setSaveState('saved');
     } catch {
       setSaveState('failed');
     }
-  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections, lapLine]);
+  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections, lapLine, heartSlot]);
   useEffect(() => {
     const timer = setTimeout(() => void persist(), 400);
     return () => clearTimeout(timer);
   }, [persist]);
+
+  // Results from older versions of the calculations are brought up to date one workout at a time.
+  const outdated = stored.length ? undefined : library.find((w) => w.outdated);
+  useEffect(() => {
+    if (!outdated) { setMeasuring(0); return; }
+    let stopped = false;
+    setMeasuring(library.filter((w) => w.outdated).length);
+    const timer = setTimeout(async () => {
+      let scores: ReturnType<typeof measureWorkout> = [];
+      try {
+        const w = await loadWorkout(outdated.id);
+        if (w) {
+          const opened = await Promise.all(w.files.map((f) => readTrack(f.data, f.fileName, f.settings)));
+          scores = measureWorkout(opened, { route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null });
+        }
+      } catch { /* A file that cannot be read has no results; opening the workout says why. */ }
+      try { await saveResults(outdated.id, outdated.savedAt, scores); } catch { /* Shown without saving. */ }
+      if (!stopped) setLibrary((all) => all.map((w) => (w.id === outdated.id ? { ...w, scores, outdated: false } : w)));
+    }, 20);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [outdated, library]);
 
   const goHome = async () => {
     await persist();
@@ -120,14 +154,36 @@ export function App() {
     saveSensorNames(next);
   };
 
+  const restore = useCallback(async (file: File) => {
+    const found = await restoreAll(file);
+    setSensorNames((mine) => { const next = { ...found.names, ...mine }; saveSensorNames(next); return next; });
+    setBackedUp((all) => { const next = { ...all, ...found.saved }; saveBackedUp(next); return next; });
+    await refreshLibrary();
+    setNotice([
+      `Restored ${found.added} new and ${found.updated} newer ${found.added + found.updated === 1 ? 'workout' : 'workouts'}.`,
+      found.kept > 0 && `${found.kept} already here ${found.kept === 1 ? 'was' : 'were'} left as they are.`,
+      found.damaged > 0 && `${found.damaged} could not be read.`,
+    ].filter(Boolean).join(' '));
+  }, [refreshLibrary]);
+
   const addFiles = useCallback(async (files: File[], sample = false) => {
     if (!files.length) return;
     setBusy(true);
+    setNotice('');
     const errors: string[] = [];
     const added: Track[] = [];
     for (const file of files) {
       try {
-        if (isPacked(await file.slice(0, 64).text())) {
+        const start = await file.slice(0, 64).text();
+        if (isBackup(start)) {
+          await persist();
+          setTracks([]);
+          await restore(file);
+          setProblems([]);
+          setBusy(false);
+          return;
+        }
+        if (isPacked(start)) {
           await persist();
           const workout = unpackWorkout(await file.text());
           await openWorkout(workout);
@@ -149,6 +205,7 @@ export function App() {
       setRoute(sample ? sampleRoute() : null);
       setSections(sample ? sampleSections() : []);
       setLapLine(null);
+      setHeartSlot(null);
       setSmoothing(0);
       setPace(null);
       setTab('overlay');
@@ -166,7 +223,7 @@ export function App() {
     });
     setProblems(errors);
     setBusy(false);
-  }, [stored.length, persist, openWorkout]);
+  }, [stored.length, persist, openWorkout, restore]);
 
   useEffect(() => {
     const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
@@ -232,8 +289,6 @@ export function App() {
   const located = useMemo(() => tracks.filter((t) => t.positions.some(Boolean)), [tracks]);
   const view: View = { range, origin: bounds[0], elapsed, pace, smoothing, theme, sensorNames, onRange: changeZoom };
 
-  const powered = useMemo(() => tracks.filter((t) => t.battery), [tracks]);
-
   const savedRoutes = useMemo(() => {
     const current = route && routeKey(route);
     const all = new Map(library.flatMap((w) => (w.route ? [[routeKey(w.route), w.route] as const] : [])));
@@ -245,6 +300,7 @@ export function App() {
     try {
       const workout = await loadWorkout(id);
       if (!workout) throw new Error('It is no longer in this browser.');
+      inStorage.current = `${id} ${signature(workout)}`;
       await openWorkout(workout);
       setProblems([]);
     } catch (e) {
@@ -260,9 +316,27 @@ export function App() {
   const exportCsv = () =>
     download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
   const exportWorkout = async () => {
-    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine }));
+    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot }));
     download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.u-analyzer`);
   };
+
+  const backUpAll = async () => {
+    setBusy(true);
+    try {
+      const { file, saved } = await packAll(library.map((w) => w.id), sensorNames);
+      download(file, `u-analyzer backup ${new Date().toISOString().slice(0, 10)}.u-analyzer`);
+      setBackedUp(saved);
+      saveBackedUp(saved);
+      setNotice(`Your backup of ${Object.keys(saved).length} ${Object.keys(saved).length === 1 ? 'workout' : 'workouts'} is in your downloads. Add that file here, or in another browser, to restore it.`);
+    } catch (e) {
+      setProblems([`The backup could not be made: ${message(e)}`]);
+    }
+    setBusy(false);
+  };
+  const unsaved = library.filter((w) => w.savedAt > (backedUp[w.id] ?? 0)).length;
+  const available = (Object.keys(TABS) as Tab[]).filter((t) =>
+    t === 'gps' ? located.length > 0 : t === 'elevation' ? channels.includes('elevation') : t === 'heart' ? channels.includes('heartRate') : true);
+  const current = available.includes(tab) ? tab : 'overlay';
 
   const messages = problems.length > 0 && (
     <div className="problems" role="alert">
@@ -299,8 +373,14 @@ export function App() {
           </div>
           {messages}
           <p className="muted">Your files are read in this browser and never uploaded.</p>
-          <button className="link" disabled={busy} onClick={() => void addFiles(sampleFiles(), true)}>Try it with a simulated ride</button>
-          {library.length > 0 && <Library workouts={library} busy={busy} onOpen={(id) => void openSaved(id)} onDelete={(w) => void deleteSaved(w)} />}
+          <div className="starters">
+            <button className="link" disabled={busy} onClick={() => void addFiles(sampleFiles(), true)}>Try it with a simulated ride</button>
+            <button className="link" disabled={busy} onClick={() => picker.current!.click()}>Restore a backup</button>
+          </div>
+          {notice && <p role="status">{notice}</p>}
+          {library.length > 0 && <Library workouts={library} busy={busy} onOpen={(id) => void openSaved(id)} onDelete={(w) => void deleteSaved(w)}
+            unsaved={unsaved} onBackUp={() => void backUpAll()} />}
+          {measuring > 0 && <p className="muted" role="status">Updating results: {measuring} {measuring === 1 ? 'workout' : 'workouts'} to go…</p>}
           {library.some((w) => w.scores.length) && (
             <div className="insights">
               <Scoreboard workouts={library} />
@@ -325,13 +405,11 @@ export function App() {
               <button onClick={exportCsv} title="Values for the visible section, one row per second">Export data (CSV)</button>
               <button onClick={() => void exportWorkout()} title="One file with the original recordings and your settings">Back up workout</button>
             </div>
-            <p className="muted">Workouts are kept in this browser only. Clearing its site data deletes them, so keep your original files. A backup contains your full recordings, including any GPS and heart rate.</p>
+            <p className="muted">Workouts are kept in this browser only. Clearing its site data deletes them, so back everything up from All workouts now and then. A backup contains your full recordings, including any GPS and heart rate.</p>
           </aside>
           <div className="charts">
             <nav className="tabs" aria-label="Views">
-              <button aria-current={tab === 'overlay' ? 'page' : undefined} onClick={() => setTab('overlay')}>Overlay</button>
-              <button aria-current={tab === 'accuracy' ? 'page' : undefined} onClick={() => setTab('accuracy')}>Accuracy</button>
-              {located.length > 0 && <button aria-current={tab === 'gps' ? 'page' : undefined} onClick={() => setTab('gps')}>GPS</button>}
+              {available.map((t) => <button key={t} aria-current={current === t ? 'page' : undefined} onClick={() => setTab(t)}>{TABS[t]}</button>)}
             </nav>
             <div className="toolbar" role="group" aria-label="Chart controls">
               <label>Time
@@ -361,9 +439,15 @@ export function App() {
             </div>
             {messages}
             <p className="muted hint">Drag across a chart to zoom, double-click to show all. Click a device name to hide it from that chart.</p>
-            {tab === 'accuracy' ? (
+            {current === 'elevation' ? (
+              <Elevation tracks={tracks} route={route} view={view} onToggle={(id) => toggle(id, 'elevation')} />
+            ) : current === 'heart' ? (
+              <HeartRate tracks={tracks} view={view} onToggle={(id) => toggle(id, 'heartRate')} slot={heartSlot} onSlot={setHeartSlot} />
+            ) : current === 'battery' ? (
+              <Battery tracks={tracks} view={view} onChange={patch} />
+            ) : current === 'accuracy' ? (
               <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
-            ) : tab === 'gps' && located.length > 0 ? (
+            ) : current === 'gps' ? (
               <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')}
                 route={route} onRoute={setRoute} sections={sections} onSections={setSections}
                 lapLine={lapLine} onLapLine={setLapLine} savedRoutes={savedRoutes} />
@@ -376,7 +460,6 @@ export function App() {
                 )}
                 <div className="stack">
                   {channels.map((c) => <ChannelChart key={c} channel={c} tracks={tracks} view={view} onToggle={(id) => toggle(id, c)} />)}
-                  {powered.length > 0 && <BatteryChart tracks={powered} view={view} />}
                   <Summary tracks={tracks} channels={channels} range={range} zoomed={zoom !== null} pace={pace} theme={theme} />
                 </div>
               </div>

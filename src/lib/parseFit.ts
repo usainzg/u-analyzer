@@ -63,6 +63,12 @@ function deviceName({ 1: maker, 2: product, 8: name }: FitRow): string | null {
   return [brand, model].filter(Boolean).join(' ') || null;
 }
 
+/** Version of the software in the recording device, not in its sensors. */
+function firmware(creators: FitRow[], devices: FitRow[]): string | null {
+  const v = num(creators[0]?.[0]) ?? num(devices.find((d) => d[0] === 0 && d[5] !== undefined)?.[5]);
+  return v ? (v / 100).toFixed(2) : null;
+}
+
 export function parseFit(buffer: ArrayBuffer): Recording {
   if (!isFit(buffer)) throw new Error('This is not a valid FIT file.');
   const { rows, damaged } = readFit(buffer);
@@ -78,6 +84,7 @@ export function parseFit(buffer: ArrayBuffer): Recording {
       time: time(r),
       lat: lat === null ? null : lat * DEGREES,
       lon: lon === null ? null : lon * DEGREES,
+      accuracy: num(r[31]),
       heartRate: num(r[3]),
       power,
       powerLeft: power === null || right === null ? null : power * (1 - right),
@@ -95,6 +102,7 @@ export function parseFit(buffer: ArrayBuffer): Recording {
     device: deviceName(all(MESSAGE.fileId)[0] ?? {}),
     sport: SPORTS[Number(sport)] ?? null,
     sensors: readSensors(devices),
+    firmware: firmware(all(MESSAGE.creator), devices),
     battery: readBattery(records, all(MESSAGE.battery), devices),
   });
 }

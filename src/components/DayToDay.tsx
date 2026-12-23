@@ -20,6 +20,7 @@ export function dayGroups(workouts: WorkoutSummary[]): Group[] {
     if (!w.route) continue;
     const path = routeKey(w.route);
     for (const s of w.scores) {
+      if (!s.places.all) continue;
       const key = JSON.stringify([path, s.model.toLowerCase(), s.mode.toLowerCase()]);
       const group = groups.get(key) ?? { key, route: w.route, model: s.model, mode: s.mode, entries: [] };
       if (!group.entries.some((e) => e.workout === w.id)) group.entries.push({ workout: w.id, file: s.file, start: w.start });

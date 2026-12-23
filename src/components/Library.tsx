@@ -1,12 +1,15 @@
 import { day } from '../lib/format';
 import type { WorkoutSummary } from '../lib/workouts';
 
-interface Props { workouts: WorkoutSummary[]; busy: boolean; onOpen: (id: string) => void; onDelete: (w: WorkoutSummary) => void }
+interface Props { workouts: WorkoutSummary[]; busy: boolean; onOpen: (id: string) => void; onDelete: (w: WorkoutSummary) => void; unsaved: number; onBackUp: () => void }
 
-export function Library({ workouts, busy, onOpen, onDelete }: Props) {
+export function Library({ workouts, busy, onOpen, onDelete, unsaved, onBackUp }: Props) {
   return (
     <section className="library" aria-label="Saved workouts">
-      <h3>Saved workouts</h3>
+      <header><h3>Saved workouts</h3><button disabled={busy} onClick={onBackUp}>Back up everything</button></header>
+      {unsaved > 0 && (
+        <p className="suggestion">{unsaved === 1 ? '1 workout has' : `${unsaved} workouts have`} changes that are not in a full backup. Clearing this browser's data would lose {unsaved === 1 ? 'it' : 'them'}.</p>
+      )}
       <ul>
         {workouts.map((w) => (
           <li key={w.id} className="card">

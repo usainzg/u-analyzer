@@ -7,7 +7,7 @@ export type FitValue = number | string;
 /** Values by field number, unscaled. Fields holding the format's "no value" marker are left out. */
 export type FitRow = Record<number, FitValue>;
 
-export const MESSAGE = { fileId: 0, sport: 12, session: 18, record: 20, deviceInfo: 23, battery: 104 } as const;
+export const MESSAGE = { fileId: 0, sport: 12, session: 18, record: 20, deviceInfo: 23, creator: 49, battery: 104 } as const;
 const WANTED = new Set<number>(Object.values(MESSAGE));
 
 /** Field number of the timestamp, in every message that has one. */

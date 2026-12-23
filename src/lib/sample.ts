@@ -11,7 +11,11 @@ export const sampleRoute = (): Route => ({
     const a = (i / 540) * Math.PI * 2;
     return [45 + 0.01 * Math.sin(a), 5 + (0.05 / 3) * Math.cos(a)];
   }),
+  elevations: Array.from({ length: 541 }, (_, i) => height((i / 540) * Math.PI * 2)),
 });
+
+/** Height of the loop, by angle. */
+const height = (a: number) => 120 + 45 * Math.sin(a) + 12 * Math.sin(4 * a);
 
 export const sampleSections = (): Section[] => [
   { id: 'sample-open', kind: 'open', from: START / 1000 + 120, to: START / 1000 + 900 },
@@ -34,7 +38,7 @@ export function sampleFiles(): File[] {
     v += ((hard ? 37 : 28) - v) / 20 + rand() * 0.4;
     d += v / 3.6;
     const a = (i / n) * Math.PI * 2;
-    truth.push({ p, h, c: (hard ? 94 : 84) + rand() * 4, v, d, e: 120 + 45 * Math.sin(a * 2) + 12 * Math.sin(a * 7),
+    truth.push({ p, h, c: (hard ? 94 : 84) + rand() * 4, v, d, e: height(3 * a),
       lat: 45 + 0.01 * Math.sin(3 * a), lon: 5 + (0.05 / 3) * Math.cos(3 * a) });
   }
   const iso = (i: number, shift: number) => new Date(start + (i + shift) * 1000).toISOString();
@@ -81,7 +85,7 @@ export function sampleFiles(): File[] {
         const lagged = truth[Math.max(0, i - 9)].h + (i > 640 && i < 760 ? -22 : 0) + rand() * 3;
         // One bad patch, as under trees: about 35 m off at its worst.
         const stray = i > 1000 && i < 1080 ? 3.2e-4 * Math.sin(((i - 1000) / 80) * Math.PI) : 0;
-        return `<trkpt lat="${(t.lat + stray + 4e-5 * Math.sin(i / 37)).toFixed(6)}" lon="${(t.lon + 6e-5 * Math.sin(i / 53)).toFixed(6)}"><ele>${(t.e + 6).toFixed(1)}</ele><time>${iso(i, 0)}</time><extensions><hr>${Math.round(lagged)}</hr></extensions></trkpt>`;
+        return `<trkpt lat="${(t.lat + stray + 4e-5 * Math.sin(i / 37)).toFixed(6)}" lon="${(t.lon + 6e-5 * Math.sin(i / 53)).toFixed(6)}"><ele>${(t.e + 6 + (i / n) * 9).toFixed(1)}</ele><time>${iso(i, 0)}</time><extensions><hr>${Math.round(lagged)}</hr></extensions></trkpt>`;
       }).join('')
     }</trkseg></trk></gpx>`], 'Optical watch (simulated).gpx'),
   ];

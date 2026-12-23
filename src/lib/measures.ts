@@ -1,0 +1,67 @@
+import type { DeviceResult } from './results';
+
+export type Group = 'gps' | 'elevation' | 'heart' | 'battery';
+export const GROUPS: Record<Group, string> = { gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', battery: 'Battery' };
+
+export interface Measure {
+  key: string;
+  group: Group;
+  label: string;
+  hint: string;
+  unit: string;
+  digits: number;
+  higherIsBetter?: boolean;
+  of: (r: DeviceResult) => number | null;
+}
+
+const percent = (v: number | null | undefined) => (v === null || v === undefined ? null : v * 100);
+
+export const MEASURES: Measure[] = [
+  { key: 'error', group: 'gps', label: 'Typical error', hint: 'from the route, m', unit: 'm', digits: 1, of: (r) => r.places.all?.median ?? null },
+  { key: 'p95', group: 'gps', label: '95% within', hint: 'm', unit: 'm', digits: 1, of: (r) => r.places.all?.p95 ?? null },
+  { key: 'lost', group: 'gps', label: 'No signal', hint: 'of the time', unit: '%', digits: 1, of: (r) => percent(r.places.all?.lost) },
+  { key: 'drift', group: 'elevation', label: 'Drift', hint: 'same place again, m', unit: 'm', digits: 1, of: (r) => r.elevation?.drift ?? null },
+  { key: 'noise', group: 'elevation', label: 'Noise', hint: 'm', unit: 'm', digits: 2, of: (r) => r.elevation?.noise ?? null },
+  { key: 'height', group: 'elevation', label: 'Height error', hint: 'from the route, m', unit: 'm', digits: 1, of: (r) => r.elevation?.error ?? null },
+  { key: 'heart5', group: 'heart', label: 'Within 5 bpm', hint: 'of the time', unit: '%', digits: 0, higherIsBetter: true, of: (r) => percent(r.heart?.withinFive) },
+  { key: 'heart', group: 'heart', label: 'Typical error', hint: 'bpm', unit: 'bpm', digits: 1, of: (r) => r.heart?.error ?? null },
+  { key: 'heartSteady', group: 'heart', label: 'Steady effort', hint: 'error, bpm', unit: 'bpm', digits: 1, of: (r) => r.heart?.steady ?? null },
+  { key: 'heartChanging', group: 'heart', label: 'Changing effort', hint: 'error, bpm', unit: 'bpm', digits: 1, of: (r) => r.heart?.changing ?? null },
+  { key: 'battery', group: 'battery', label: 'Battery use', hint: '% per hour', unit: '%/h', digits: 1, of: (r) => r.battery?.perHour ?? null },
+];
+
+export const show = (m: Measure, v: number | null) => (v === null ? '–' : `${v.toFixed(m.digits)}${m.unit === '%' ? '%' : ''}`);
+
+/** A device's identity across workouts, ignoring capitals. Leave the mode out where it cannot matter. */
+export const deviceKey = (r: Pick<DeviceResult, 'model' | 'mode'>, withMode = true) => JSON.stringify([r.model.toLowerCase(), withMode ? r.mode.toLowerCase() : '']);
+
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+
+/** One value per device for a workout; the same device worn twice is averaged. */
+export function byDevice(results: DeviceResult[], of: (r: DeviceResult) => number | null, withMode = true): Map<string, number> {
+  const found = new Map<string, number[]>();
+  for (const r of results) {
+    const v = of(r), key = deviceKey(r, withMode);
+    if (v !== null) found.set(key, [...(found.get(key) ?? []), v]);
+  }
+  return new Map([...found].map(([key, values]) => [key, mean(values)]));
+}
+
+export interface Average { value: number; workouts: number }
+export interface AverageRow { key: string; model: string; mode: string; values: Record<string, Average | undefined> }
+
+/** Averages over workouts, each counting the same. Rows without any of the measures are left out. */
+export function averages(workouts: DeviceResult[][], measures: Measure[], withMode: boolean): AverageRow[] {
+  const rows = new Map<string, AverageRow>();
+  for (const r of workouts.flat()) {
+    const key = deviceKey(r, withMode);
+    if (!rows.has(key)) rows.set(key, { key, model: r.model, mode: withMode ? r.mode : '', values: {} });
+  }
+  for (const m of measures) {
+    const all = new Map<string, number[]>();
+    for (const w of workouts) for (const [key, v] of byDevice(w, m.of, withMode)) all.set(key, [...(all.get(key) ?? []), v]);
+    for (const [key, v] of all) rows.get(key)!.values[m.key] = { value: mean(v), workouts: v.length };
+  }
+  const first = (r: AverageRow) => { const v = r.values[measures[0].key]?.value; return v === undefined ? Infinity : measures[0].higherIsBetter ? -v : v; };
+  return [...rows.values()].filter((r) => Object.keys(r.values).length).sort((a, b) => (first(a) === first(b) ? 0 : first(a) - first(b)));
+}

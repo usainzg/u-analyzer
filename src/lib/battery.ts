@@ -35,3 +35,30 @@ export function batteryUse(track: Track): { perHour: number; fullHours: number }
   const perHour = (used / span) * 3600;
   return { perHour, fullHours: 100 / perHour };
 }
+
+export interface BatteryResult {
+  start: number;
+  end: number;
+  hours: number;
+  perHour: number;
+  /** Levels are whole percents, so a short recording leaves this much doubt, in percent per hour. */
+  margin: number;
+  fullHours: number;
+  typed: boolean;
+}
+
+/** Levels typed in by hand win over the file, because many files have none. */
+export function batteryResult(track: Track): BatteryResult | null {
+  const { batteryStart: a, batteryEnd: b, battery } = track;
+  if (typeof a === 'number' && typeof b === 'number') {
+    const span = track.time[track.time.length - 1] - track.time[0];
+    if (span < MIN_SPAN || a <= b) return null;
+    const hours = span / 3600, perHour = (a - b) / hours;
+    return { start: a, end: b, hours, perHour, margin: 1 / hours, fullHours: 100 / perHour, typed: true };
+  }
+  const use = battery && batteryUse(track);
+  if (!use) return null;
+  const { time, level } = battery;
+  const hours = (time[time.length - 1] - time[0]) / 3600;
+  return { start: level[0], end: level[level.length - 1], hours, ...use, margin: 1 / hours, typed: false };
+}

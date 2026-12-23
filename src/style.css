@@ -54,6 +54,16 @@ td small { display: block; font-weight: 400; }
 .actions select { max-width: 220px; }
 .library { width: 100%; text-align: left; display: grid; gap: 10px; margin-top: 14px; }
 .library h3 { margin: 0; font-size: 16px; }
+.library > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; }
+.warning { background: var(--note); border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
+.level { width: 74px; text-align: right; padding: 3px 6px !important; }
+.scatter { margin: 16px 0 0; font-size: 14px; }
+.scatter svg { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 6px; }
+.scatter text { font-size: 12px; fill: var(--muted); }
+.scatter .name { font-size: 13px; fill: var(--ink); stroke: var(--card); stroke-width: 4; paint-order: stroke; }
+.scatter .grid { stroke: var(--line); }
+.scatter circle { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
 .library ul { display: grid; gap: 8px; }
 .library li { display: flex; align-items: center; padding: 4px; }
 .library .open { flex: 1; min-width: 0; display: grid; gap: 2px; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
@@ -122,8 +132,9 @@ th:first-child { text-align: left; font-weight: 500; }
 .pickers { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0; }
 .pickers label, .check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
 .check input { accent-color: var(--accent); }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
-.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 14px; color: var(--muted); font-weight: 600; }
+.tabs { display: flex; overflow-x: auto; gap: 4px; border-bottom: 1px solid var(--line); }
+
+.tabs button { flex: none; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 14px; color: var(--muted); font-weight: 600; }
 .tabs button[aria-current] { color: var(--ink); border-color: var(--accent); }
 @media (min-width: 1500px) {
   .with-map { grid-template-columns: minmax(0, 1fr) 420px; }

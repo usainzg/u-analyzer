@@ -1,6 +1,6 @@
 import { CHANNELS, type Channel, type Recording } from './types';
 
-export type Sample = { time: number; lat?: number | null; lon?: number | null } & Partial<
+export type Sample = { time: number; lat?: number | null; lon?: number | null; accuracy?: number | null } & Partial<
   Record<Channel, number | null | undefined>
 >;
 
@@ -11,14 +11,14 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 /** Sort samples, merge those sharing a second, and drop channels that hold no data. */
 export function buildRecording(
   samples: Sample[],
-  meta: Pick<Recording, 'format' | 'device' | 'sport'> & Partial<Pick<Recording, 'sensors' | 'battery'>>,
+  meta: Pick<Recording, 'format' | 'device' | 'sport'> & Partial<Pick<Recording, 'sensors' | 'battery' | 'firmware'>>,
 ): Recording {
   const bySecond = new Map<number, Sample>();
   for (const s of samples) {
     if (!Number.isFinite(s.time)) continue;
     const time = Math.round(s.time);
     const merged: Sample = { ...bySecond.get(time), time };
-    for (const key of [...CHANNELS, 'lat', 'lon'] as const) {
+    for (const key of [...CHANNELS, 'lat', 'lon', 'accuracy'] as const) {
       const v = num(s[key]);
       if (v !== null) merged[key] = v;
     }
@@ -34,6 +34,7 @@ export function buildRecording(
   }
   if (channels.cadence && isFootSport(meta.sport)) channels.cadence = toStepsPerMinute(channels.cadence);
 
+  const accuracy = rows.map((r) => num(r.accuracy));
   return {
     sensors: [],
     battery: null,
@@ -41,6 +42,7 @@ export function buildRecording(
     time: rows.map((r) => r.time),
     channels,
     positions: rows.map((r) => (num(r.lat) !== null && num(r.lon) !== null ? [r.lat!, r.lon!] : null)),
+    ...(accuracy.some((v) => v !== null) && { accuracy }),
   };
 }
 

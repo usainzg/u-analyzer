@@ -2,10 +2,10 @@ import { MAX_TRACKS } from './palette';
 import type { LatLon } from './gps';
 import { MAX_ROUTE_POINTS, validPoint, type Route } from './route';
 import { addSection, KINDS, type Section, type Surroundings } from './sections';
-import type { Score } from './scoreboard';
+import { RESULTS_VERSION, type DeviceResult } from './results';
 import { CHANNELS, type Track } from './types';
 
-export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode'>;
+export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode' | 'batteryStart' | 'batteryEnd'>;
 export interface SavedFile { fileName: string; data: Blob; settings: TrackSettings }
 export interface Workout {
   id: string;
@@ -21,21 +21,29 @@ export interface Workout {
   sections?: Section[];
   lapLine?: LatLon | null;
   /** Worked out when saving, so the scoreboard need not read every file again. */
-  scores?: Score[];
+  scores?: DeviceResult[];
+  /** Version of the calculations behind the scores. */
+  measured?: number;
+  /** Colour slot of the device chosen as heart rate reference. */
+  heartSlot?: number | null;
 }
-export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> & { scores: Score[]; route: Route | null } & { devices: string[] };
+export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> & {
+  scores: DeviceResult[]; route: Route | null; devices: string[];
+  /** Its results come from an older version of the calculations. */
+  outdated: boolean;
+};
 
 /** Original files are stored, not the parsed data, so later improvements to the readers apply to old workouts. */
 export function toWorkout(
   id: string, name: string, smoothing: number, tracks: Track[],
-  { route = null, sections = [], lapLine = null }: Pick<Workout, 'route' | 'sections' | 'lapLine'> = {},
+  { route = null, sections = [], lapLine = null, heartSlot = null }: Pick<Workout, 'route' | 'sections' | 'lapLine' | 'heartSlot'> = {},
 ): Workout {
   return {
-    id, name, smoothing, route, sections, lapLine, savedAt: Date.now(),
+    id, name, smoothing, route, sections, lapLine, heartSlot, savedAt: Date.now(),
     start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
     files: tracks.map((t) => ({
       fileName: t.fileName, data: t.source,
-      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode },
+      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode, batteryStart: t.batteryStart ?? null, batteryEnd: t.batteryEnd ?? null },
     })),
   };
 }
@@ -69,10 +77,29 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 export const saveWorkout = (w: Workout) => run('readwrite', (s) => s.put(w));
 export const loadWorkout = (id: string) => run('readonly', (s) => s.get(id) as IDBRequest<Workout | undefined>);
 export const deleteWorkout = (id: string) => run('readwrite', (s) => s.delete(id));
+/** Stores new results only if the workout has not been changed in the meantime. */
+export async function saveResults(id: string, savedAt: number, scores: DeviceResult[]): Promise<void> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('workouts', 'readwrite');
+    const store = transaction.objectStore('workouts');
+    const request = store.get(id) as IDBRequest<Workout | undefined>;
+    request.onsuccess = () => {
+      if (request.result?.savedAt === savedAt) store.put({ ...request.result, scores, measured: RESULTS_VERSION });
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = transaction.onabort = () => reject(transaction.error);
+  });
+}
+/** Everything the user can change about a workout, to tell whether there is anything new to save. */
+export const signature = (w: Workout) => JSON.stringify([
+  w.name, w.smoothing, w.route ?? null, w.sections ?? [], w.lapLine ?? null, w.heartSlot ?? null,
+  w.files.map((f) => [f.fileName, f.data.size, f.settings]),
+]);
 export async function listWorkouts(): Promise<WorkoutSummary[]> {
   const all = await run('readonly', (s) => s.getAll() as IDBRequest<Workout[]>);
   return all
-    .map(({ id, name, savedAt, start, files, scores, route }) => ({ id, name, savedAt, start, scores: scores ?? [], route: route ?? null, devices: files.map((f) => f.settings.name) }))
+    .map(({ id, name, savedAt, start, files, scores, route, measured }) => ({ id, name, savedAt, start, outdated: measured !== RESULTS_VERSION, scores: measured === RESULTS_VERSION ? scores ?? [] : [], route: route ?? null, devices: files.map((f) => f.settings.name) }))
     .sort((a, b) => b.start - a.start);
 }
 
@@ -92,7 +119,7 @@ export async function packWorkout(w: Workout): Promise<string> {
   const files = await Promise.all(w.files.map(async (f) => ({
     fileName: f.fileName, settings: f.settings, data: base64(new Uint8Array(await f.data.arrayBuffer())),
   })));
-  return JSON.stringify({ format: FORMAT, version: 1, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, files });
+  return JSON.stringify({ format: FORMAT, version: 1, id: w.id, savedAt: w.savedAt, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, files });
 }
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback);
@@ -102,7 +129,10 @@ function readRouteField(v: unknown): Route | null {
   const r = v as { name?: unknown; points?: unknown } | null;
   if (!r || !Array.isArray(r.points)) return null;
   const points = r.points.slice(0, MAX_ROUTE_POINTS).filter(validPoint);
-  return points.length > 1 ? { name: text(r.name, 'Route'), points } : null;
+  if (points.length < 2) return null;
+  const { elevations } = v as { elevations?: unknown };
+  const heights = Array.isArray(elevations) && elevations.length === r.points.length && points.length === r.points.length && elevations.every((h) => typeof h === 'number' && Number.isFinite(h));
+  return { name: text(r.name, 'Route'), points, ...(heights && { elevations: elevations as number[] }) };
 }
 
 function readSections(v: unknown): Section[] {
@@ -114,8 +144,14 @@ function readSections(v: unknown): Section[] {
   return out;
 }
 
-/** Backups may come from someone else, so every field is checked rather than trusted. */
-export function unpackWorkout(source: string): Workout {
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const level = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 100 ? v : null);
+
+/**
+ * Backups may come from someone else, so every field is checked rather than trusted.
+ * Only a full backup keeps the identity of its workouts; a single one is always added as new.
+ */
+export function unpackWorkout(source: string, keepIdentity = false): Workout {
   const bad = () => new Error('This is not a u-analyzer workout file, or it is damaged.');
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(source); } catch { throw bad(); }
@@ -135,14 +171,18 @@ export function unpackWorkout(source: string): Workout {
       fileName, data,
       settings: {
         name: text(s.name, fileName), slot, offset: whole(s.offset), leftOnly: s.leftOnly === true, model: text(s.model, ''), mode: text(s.mode, ''),
+        batteryStart: level(s.batteryStart), batteryEnd: level(s.batteryEnd),
         hidden: [...CHANNELS, 'map' as const].filter((c) => Array.isArray(s.hidden) && s.hidden.includes(c)),
       },
     };
   });
   return {
-    id: crypto.randomUUID(), name: text(raw.name, 'Imported workout'), savedAt: Date.now(),
+    id: keepIdentity && typeof raw.id === 'string' && UUID.test(raw.id) ? raw.id : crypto.randomUUID(),
+    name: text(raw.name, 'Imported workout'),
+    savedAt: keepIdentity && whole(raw.savedAt) > 0 ? Math.min(Date.now(), whole(raw.savedAt)) : Date.now(),
     start: whole(raw.start), smoothing: Math.min(60, Math.max(0, whole(raw.smoothing))), files,
     route: readRouteField(raw.route), sections: readSections(raw.sections), lapLine: validPoint(raw.lapLine) ? raw.lapLine : null,
+    heartSlot: typeof raw.heartSlot === 'number' && slots.has(raw.heartSlot) ? raw.heartSlot : null,
   };
 }
 

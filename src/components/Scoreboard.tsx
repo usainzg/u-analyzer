@@ -1,22 +1,45 @@
 import { useMemo, useState } from 'react';
+import { averages, GROUPS, MEASURES, type Group } from '../lib/measures';
 import { signedValue } from '../lib/format';
 import { standings, type Place } from '../lib/scoreboard';
 import { KINDS, SURROUNDINGS } from '../lib/sections';
 import type { WorkoutSummary } from '../lib/workouts';
+import { Averages } from './Averages';
 
 const FEW = 3;
 
 export function Scoreboard({ workouts }: { workouts: WorkoutSummary[] }) {
+  const [wantedGroup, setGroup] = useState<Group>('gps');
+  const all = useMemo(() => workouts.map((w) => w.scores), [workouts]);
+  const groups = (Object.keys(GROUPS) as Group[]).filter((g) => averages(all, MEASURES.filter((m) => m.group === g), false).length);
+  const group = groups.includes(wantedGroup) ? wantedGroup : groups[0];
   const [wanted, setPlace] = useState<Place>('all');
-  const scored = useMemo(() => workouts.map((w) => w.scores).filter((s) => s.length), [workouts]);
+  const scored = useMemo(() => all.filter((w) => w.some((s) => s.places.all)), [all]);
   const places = KINDS.filter((k) => scored.some((s) => s.some((x) => x.places[k])));
   const place = wanted === 'all' || places.includes(wanted) ? wanted : 'all';
   const rows = useMemo(() => standings(scored, place), [scored, place]);
+
+  if (!group) return null;
+  const chooser = (
+    <label>Compare
+      <select value={group} onChange={(e) => setGroup(e.target.value as Group)}>
+        {groups.map((g) => <option key={g} value={g}>{GROUPS[g]}</option>)}
+      </select>
+    </label>
+  );
+  if (group !== 'gps') return (
+    <section className="card scoreboard">
+      <header><h2>Device scoreboard</h2></header>
+      <div className="pickers">{chooser}</div>
+      <Averages workouts={all} group={group} />
+    </section>
+  );
 
   return (
     <section className="card scoreboard">
       <header><h2>Device scoreboard <small>{scored.length} {scored.length === 1 ? 'workout' : 'workouts'} with a known route</small></h2></header>
       <div className="pickers">
+        {chooser}
         <label>Surroundings
           <select value={place} onChange={(e) => setPlace(e.target.value as Place)}>
             <option value="all">Everything</option>

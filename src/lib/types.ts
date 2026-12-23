@@ -27,6 +27,9 @@ export interface Recording {
   /** Battery percentage reports, if the device writes them. */
   battery: { time: number[]; level: number[] } | null;
   positions: ([lat: number, lon: number] | null)[];
+  /** Accuracy the device claims for each position, in metres. */
+  accuracy?: Values;
+  firmware?: string | null;
 }
 
 export interface Track extends Recording {
@@ -46,6 +49,9 @@ export interface Track extends Recording {
   model: string;
   /** Satellite mode it recorded with, in the user's words. */
   mode: string;
+  /** Battery percentages typed in by hand. */
+  batteryStart?: number | null;
+  batteryEnd?: number | null;
 }
 
 export const CHANNEL_INFO: Record<Channel, { label: string; unit: string; digits: number }> = {

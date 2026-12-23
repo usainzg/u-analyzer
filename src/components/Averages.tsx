@@ -1,0 +1,50 @@
+import { useMemo } from 'react';
+import { averages, MEASURES, show, type Group } from '../lib/measures';
+import type { DeviceResult } from '../lib/results';
+import { AccuracyByBattery } from './AccuracyByBattery';
+
+const NOTES: Record<Exclude<Group, 'gps'>, string> = {
+  elevation: 'Drift needs places you passed twice, and height error needs a known route with elevation.',
+  heart: 'Each workout needs a heart rate reference, chosen in its Heart rate tab. Devices recording a paired strap are left out.',
+  battery: 'Type the levels in a workout\'s Battery tab when its files have none.',
+};
+
+/** Averages for everything except GPS, which has its own table. */
+export function Averages({ workouts, group }: { workouts: DeviceResult[][]; group: Exclude<Group, 'gps'> }) {
+  const measures = useMemo(() => MEASURES.filter((m) => m.group === group), [group]);
+  const withMode = group === 'battery';
+  const rows = useMemo(() => averages(workouts, measures, withMode), [workouts, measures, withMode]);
+  return <>
+    {rows.length === 0 ? <p>No results yet.</p> : (
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Device</th>
+              {withMode && <th scope="col">GPS mode</th>}
+              {measures.map((m) => <th scope="col" key={m.key}>{m.label}<small>{m.hint}</small></th>)}
+              {group === 'battery' && <th scope="col">Full battery lasts<small>about, h</small></th>}
+              <th scope="col">Workouts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const count = Math.max(...Object.values(r.values).map((v) => v!.workouts));
+              return (
+                <tr key={r.key}>
+                  <th scope="row">{r.model}</th>
+                  {withMode && <td>{r.mode || '–'}</td>}
+                  {measures.map((m) => <td key={m.key}>{show(m, r.values[m.key]?.value ?? null)}</td>)}
+                  {group === 'battery' && <td>{Math.round(100 / r.values.battery!.value)}</td>}
+                  <td>{count}{count < 3 && <small className="muted">early result</small>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    )}
+    <p className="muted note">Every workout counts the same. {NOTES[group]}</p>
+    {group === 'battery' && <AccuracyByBattery workouts={workouts} />}
+  </>;
+}
