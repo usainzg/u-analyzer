@@ -71,7 +71,10 @@ td small { display: block; font-weight: 400; }
 .duel .result { white-space: normal; min-width: 190px; }
 .duel .group th { padding-top: 16px; font-weight: 600; border: 0; }
 .trend polyline { fill: none; stroke: var(--accent); stroke-width: 2; }
-.trend .change { stroke: var(--muted); stroke-dasharray: 4 4; }
+.pickers .level { color: var(--ink); }
+.marks { width: auto; min-width: min(440px, 100%); }
+.marks input { width: 17px; height: 17px; accent-color: var(--accent); }
+.trend .change, .projected .change { stroke: var(--muted); stroke-dasharray: 4 4; }
 .scatter { margin: 16px 0 0; font-size: 14px; }
 .scatter svg { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 6px; }
 .scatter text { font-size: 12px; fill: var(--muted); }

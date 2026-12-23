@@ -9,9 +9,10 @@ import { lapsOf, routeResult, type RouteResult } from './routeResult';
 import { modelOf, scoreWorkout, type Score } from './scoreboard';
 import type { Section } from './sections';
 import type { Track } from './types';
+import { marksOf } from './usage';
 
 /** Raise this whenever a calculation changes: saved workouts are then worked out again. */
-export const RESULTS_VERSION = 2;
+export const RESULTS_VERSION = 3;
 
 /** Everything measured about one device in one workout. A part is null when it could not be measured. */
 export interface DeviceResult extends Score {
@@ -24,6 +25,8 @@ export interface DeviceResult extends Score {
   elevation: ElevationResult | null;
   heart: HeartResult | null;
   battery: BatteryResult | null;
+  /** What was switched on, which changes how long a battery lasts. */
+  usage?: string[];
 }
 
 export interface Setup { route: Route | null; sections: Section[]; lapLine: LatLon | null; heartSlot: number | null }
@@ -82,5 +85,6 @@ export function measureWorkout(tracks: Track[], setup: Setup): DeviceResult[] {
     // A paired strap's result belongs to the strap, not to the device that recorded it.
     heart: heartSensor(track) ? null : heart.get(track) ?? null,
     battery: batteryResult(track),
+    usage: marksOf(track),
   }));
 }

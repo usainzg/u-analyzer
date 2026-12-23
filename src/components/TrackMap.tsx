@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LngLatBounds, Map as MapView, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { BASEMAPS, basemapsAt, loadTileAddress, readTileAddress, saveTileAddress } from '../lib/basemaps';
 import { onCursorTime, setCursorTime } from '../lib/cursor';
 import { momentNear, pathWithin, positionAt } from '../lib/geo';
 import type { LatLon, Spot } from '../lib/gps';
@@ -12,19 +13,21 @@ import { Swatch } from './Swatch';
 
 setWorkerUrl(workerUrl);
 
-type Base = 'none' | 'streets' | 'satellite';
+/** 'none', 'satellite' (set when the app was built), 'own', or the id of a background. */
+type Base = string;
 const SATELLITE: string | undefined = import.meta.env.VITE_SATELLITE_TILES;
 const CREDIT: string = import.meta.env.VITE_SATELLITE_ATTRIBUTION ?? '';
 
-function baseStyle(base: Base, theme: Theme): StyleSpecification | string {
-  if (base === 'streets') return 'https://tiles.openfreemap.org/styles/liberty';
-  const satellite = base === 'satellite' && SATELLITE;
+function baseStyle(base: Base, theme: Theme, own: string): StyleSpecification | string {
+  const known = BASEMAPS.find((b) => b.id === base);
+  if (known?.vector) return known.url;
+  const tiles = known?.url ?? (base === 'satellite' ? SATELLITE : base === 'own' ? own : '');
   return {
     version: 8,
-    sources: satellite ? { satellite: { type: 'raster', tiles: [satellite], tileSize: 256, maxzoom: 19, attribution: CREDIT } } : {},
+    sources: tiles ? { base: { type: 'raster', tiles: [tiles], tileSize: 256, maxzoom: known?.maxzoom ?? 19, attribution: known?.credit ?? (base === 'satellite' ? CREDIT : '') } } : {},
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': theme === 'dark' ? '#121615' : '#eef1f0' } },
-      ...(satellite ? [{ id: 'satellite', type: 'raster' as const, source: 'satellite' }] : []),
+      ...(tiles ? [{ id: 'base', type: 'raster' as const, source: 'base' }] : []),
     ],
   };
 }
@@ -49,18 +52,29 @@ let lastBase: Base = 'none';
 export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots, route, lapLine, onPlace, placing = 'route' }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView>(undefined);
-  const [base, setBase] = useState<Base>(lastBase);
+  const [own, setOwn] = useState(loadTileAddress);
+  const [typed, setTyped] = useState(own);
+  const middle = useMemo(() => {
+    const fixes = tracks.find((t) => t.positions.some(Boolean))?.positions.filter((p) => p !== null) ?? [];
+    return fixes[Math.floor(fixes.length / 2)] ?? route?.[0];
+  }, [tracks, route]);
+  const offered = useMemo(() => basemapsAt(middle), [middle]);
+  const [wanted, setWanted] = useState<Base>(lastBase);
+  // Moving to a workout in another country: keep showing a photo if there is one there.
+  const photo = BASEMAPS.find((b) => b.id === wanted)?.kind === 'photo';
+  const base = BASEMAPS.some((b) => b.id === wanted) && !offered.some((b) => b.id === wanted) ? (photo && offered.find((b) => b.kind === 'photo')?.id) || 'none' : wanted;
+  const overPhoto = base === 'satellite' || base === 'own' || offered.find((b) => b.id === base)?.kind === 'photo';
   const [ready, setReady] = useState(0);
   const [problem, setProblem] = useState('');
   const visible = tracks.filter((t) => !t.hidden.includes('map'));
-  const live = useRef({ visible, range, theme, onPlace });
-  live.current = { visible, range, theme, onPlace };
+  const live = useRef({ visible, range, theme, onPlace, base });
+  live.current = { visible, range, theme, onPlace, base };
   const [from, to] = range;
 
   useEffect(() => {
     let m: MapView;
     try {
-      m = new MapView({ container: host.current!, style: baseStyle(lastBase, live.current.theme), cooperativeGestures: true, attributionControl: { compact: true } });
+      m = new MapView({ container: host.current!, style: baseStyle(base, live.current.theme, own), cooperativeGestures: true, attributionControl: { compact: false } });
     } catch {
       setProblem('The map needs WebGL, which this browser has turned off.');
       return;
@@ -84,6 +98,12 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       m.addLayer({
         id: 'context', type: 'line', source: 'paths', filter: ['!', ['get', 'active']],
         paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.35 },
+      });
+      // A light edge keeps the tracks readable on photos and busy maps.
+      m.addLayer({
+        id: 'active-edge', type: 'line', source: 'paths', filter: ['get', 'active'],
+        layout: { 'line-join': 'round', 'line-cap': 'round', visibility: live.current.base === 'none' ? 'none' : 'visible' },
+        paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.85 },
       });
       m.addLayer({
         id: 'active', type: 'line', source: 'paths', filter: ['get', 'active'],
@@ -127,8 +147,8 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   useEffect(() => {
     if (firstStyle.current) { firstStyle.current = false; return; }
     setProblem('');
-    map.current?.setStyle(baseStyle(base, theme), { diff: false });
-  }, [base, theme]);
+    map.current?.setStyle(baseStyle(base, theme, own), { diff: false });
+  }, [base, theme, own]);
 
   useEffect(() => {
     const source = map.current?.getSource<GeoJSONSource>('paths');
@@ -213,10 +233,16 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       <header>
         <h2>GPS tracks</h2>
         <label className="muted">Background{' '}
-          <select value={base} onChange={(e) => setBase((lastBase = e.target.value as Base))}>
+          <select value={base} onChange={(e) => setWanted((lastBase = e.target.value))}>
             <option value="none">None</option>
-            <option value="streets">Streets</option>
-            {SATELLITE && <option value="satellite">Satellite</option>}
+            <optgroup label="Photos">
+              {SATELLITE && <option value="satellite">Satellite</option>}
+              {offered.filter((b) => b.kind === 'photo').map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+              <option value="own">Your own tiles…</option>
+            </optgroup>
+            <optgroup label="Maps">
+              {offered.filter((b) => b.kind === 'map').map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+            </optgroup>
           </select>
         </label>
       </header>
@@ -231,8 +257,20 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
         ))}
       </ul>
       <div ref={host} className="map-view" />
+      {base === 'own' && <>
+        <form className="actions" onSubmit={(e) => { e.preventDefault(); const url = readTileAddress(typed); if (typed.trim() && !url) { setProblem('The address must start with https:// and contain {z}, {x} and {y}.'); return; } setProblem(''); saveTileAddress(url ?? ''); setOwn(url ?? ''); }}>
+          <input aria-label="Tile address" placeholder="https://…/{z}/{x}/{y}.jpg?key=…" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <button>{typed.trim() ? 'Use' : 'Clear'}</button>
+        </form>
+        <p className="muted note">
+          For satellite photos anywhere, paste the tile address of a provider you have an account with, such as MapTiler. It is kept in this
+          browser only. Follow the provider's terms.
+        </p>
+      </>}
       {problem && <p className="muted note" role="status">{problem}</p>}
-      {base !== 'none' && <p className="muted note">The map provider can see which area you are viewing. Your files are not sent.</p>}
+      {overPhoto && base !== 'own' && <p className="muted note">Photos can be off by a metre or so, and more on steep ground. Compare devices with each other before blaming one of them.</p>}
+      {(base === 'topo' || base === 'cycling') && <p className="muted note">Volunteers run this map, so it can take a while to appear.</p>}
+      {base !== 'none' && (base !== 'own' || own) && <p className="muted note">The map provider can see which area you are viewing. Your files are not sent.</p>}
     </section>
   );
 }

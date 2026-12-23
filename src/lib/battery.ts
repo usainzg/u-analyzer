@@ -62,3 +62,21 @@ export function batteryResult(track: Track): BatteryResult | null {
   const hours = (time[time.length - 1] - time[0]) / 3600;
   return { start: level[0], end: level[level.length - 1], hours, ...use, margin: 1 / hours, typed: false };
 }
+
+export interface Projection {
+  hours: number;
+  /** Shortest and longest life that whole-percent levels allow. Null when the longest cannot be told. */
+  low: number;
+  high: number | null;
+}
+
+/** How long a charge would last at the measured rate, assuming it stays the same. */
+export function project({ perHour, margin }: Pick<BatteryResult, 'perHour' | 'margin'>, from = 100): Projection {
+  return { hours: from / perHour, low: from / (perHour + margin), high: perHour > margin ? from / (perHour - margin) : null };
+}
+
+/** Percent left after some hours, with its range. */
+export function levelAfter({ perHour, margin }: Pick<BatteryResult, 'perHour' | 'margin'>, from: number, hours: number) {
+  const at = (rate: number) => Math.max(0, from - Math.max(0, rate) * hours);
+  return { level: at(perHour), low: at(perHour + margin), high: at(perHour - margin) };
+}

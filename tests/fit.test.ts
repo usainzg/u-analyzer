@@ -60,6 +60,20 @@ describe('own FIT reader', () => {
     expect(r.channels.elevation![0]).toBeCloseTo(-20.4);
     expect(r.channels.cadence![0]).toBeCloseTo(161);
   });
+  it('reads the battery of a Suunto watch, which reports it with the device, without repeating its brand', () => {
+    const at = (i: number) => new Date((T0 + i) * 1000), watch = { manufacturer: 'suunto', product: 66, productName: 'Suunto Race 2' };
+    const file = (extra: [number, Record<string, unknown>][]) => parseFit(encode([
+      [Profile.MesgNum.FILE_ID, { type: 'activity', ...watch, timeCreated: at(0) }],
+      ...[0, 5400].map((i): [number, Record<string, unknown>] => [Profile.MesgNum.RECORD, { timestamp: at(i), heartRate: 120 }]),
+      ...extra,
+    ]));
+    const levels = [[9, 73], [1656, 72], [3350, 71]].map(([i, batteryLevel]): [number, Record<string, unknown>] => [Profile.MesgNum.DEVICE_INFO, { timestamp: at(i), ...watch, batteryLevel }]);
+    const strap = [0, 5000].map((i): [number, Record<string, unknown>] => [Profile.MesgNum.DEVICE_INFO, { timestamp: at(i), deviceIndex: 1, manufacturer: 'polarElectro', batteryLevel: 50 - i / 1000 }]);
+    const r = file([...levels, ...strap]);
+    expect(r.device).toBe('Suunto Race 2');
+    expect(r.battery).toEqual({ time: [T0 + 9, T0 + 1656, T0 + 3350], level: [73, 72, 71] });
+    expect(file(strap).battery).toBeNull();
+  });
   it('handles compressed times, big-endian values and third-party fields', () => {
     const t = T0 - FIT_EPOCH, big = [24, 16, 8, 0].map((s) => (t >>> s) & 255);
     const { rows, damaged } = readFit(wrap([

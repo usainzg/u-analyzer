@@ -34,6 +34,8 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 - `src/lib/measures.ts`: the list of measures compared across workouts, and their averages
 - `src/lib/gpsScore.ts`: the GPS score, its limits and weights
 - `src/lib/duel.ts`: head-to-head comparisons, history and software versions
+- `src/lib/usage.ts`: what was switched on, and what it costs in battery
+- `src/lib/basemaps.ts`: map backgrounds
 - `src/lib/backup.ts`: one file with every workout
 - `src/lib/lag.ts`: response delay, and telling a slow sensor from a wrong clock
 - `src/lib/geo.ts`: GPS paths and positions
@@ -42,15 +44,19 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 Data rules: samples are rounded to whole seconds, missing values are never interpolated, lines break at
 recording gaps, and speed or distance is shown only when the file contains it.
 
-## Satellite background
+## Map backgrounds
 
-The map shows tracks only, or free OpenFreeMap streets. To add satellite imagery, get tiles from a provider
-whose terms allow it, then create `.env.local` and restart the app:
+`src/lib/basemaps.ts` lists the backgrounds: aerial photos of Spain, France, Switzerland and the United States from
+their mapping agencies, and streets, topographic and cycling maps. All allow this use without a key and are credited
+on the map. Only those covering the workout are offered. Nothing is requested until a background is chosen.
+
+For photos elsewhere, choose "Your own tiles" and paste a provider's tile address, which stays in the browser. To
+build one into the app instead, create `.env.local`:
 
     VITE_SATELLITE_TILES=https://provider.example/{z}/{x}/{y}.jpg?key=YOUR_KEY
     VITE_SATELLITE_ATTRIBUTION=Credit text the provider asks for
 
-The key is visible to anyone who can open the app, so restrict it to your own site at the provider.
+A key built in this way is visible to anyone who can open the app, so restrict it to your own site at the provider.
 
 ## FIT files
 

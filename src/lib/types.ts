@@ -52,6 +52,8 @@ export interface Track extends Recording {
   /** Battery percentages typed in by hand. */
   batteryStart?: number | null;
   batteryEnd?: number | null;
+  /** What was switched on, as ticked by the user. Left out until they change it. */
+  usage?: string[];
 }
 
 export const CHANNEL_INFO: Record<Channel, { label: string; unit: string; digits: number }> = {

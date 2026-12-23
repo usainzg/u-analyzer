@@ -45,13 +45,25 @@ function readSensors(rows: FitRow[]): Sensor[] {
   return [...found.values()];
 }
 
-function readBattery(records: FitRow[], reports: FitRow[], devices: FitRow[]): Recording['battery'] {
+/** Whether a row about a device describes the recorder itself, not a sensor. Some makers do not number their devices. */
+const isRecorder = (d: FitRow, [file]: FitRow[]) =>
+  d[0] !== undefined ? d[0] === 0
+    : d[1] === undefined && d[25] !== ANT && d[25] !== BLUETOOTH && [[2, 1], [4, 2]].every(([a, b]) => d[a] === undefined || file?.[b] === undefined || d[a] === file[b]);
+
+function readBattery(records: FitRow[], reports: FitRow[], devices: FitRow[], file: FitRow[]): Recording['battery'] {
   // The record field means an e-bike's battery when one is connected, not the recorder's own.
   const ebike = devices.some((d) => d[25] === ANT && d[1] === E_BIKE);
-  const pairs = reports.length ? reports.map((r) => [time(r), num(r[2])]) : ebike ? [] : records.map((r) => [time(r), real(r[81], 2)]);
+  const own = devices.filter((d) => isRecorder(d, file));
+  return levelsOf(reports.map((r) => [time(r), num(r[2])]))
+    ?? levelsOf(ebike ? [] : records.map((r) => [time(r), real(r[81], 2)]))
+    // Suunto writes a new line about the watch each time its level drops.
+    ?? levelsOf(own.map((d) => [time(d), num(d[32])]));
+}
+
+function levelsOf(pairs: [at: number, level: number | null][]): Recording['battery'] {
   const levels = new Map<number, number>();
   for (const [at, level] of pairs) {
-    if (at !== null && !Number.isNaN(at) && level !== null && level >= 0 && level <= 100) levels.set(at, level);
+    if (!Number.isNaN(at) && level !== null && level >= 0 && level <= 100) levels.set(at, level);
   }
   const rows = [...levels].sort((a, b) => a[0] - b[0]);
   return rows.length > 1 ? { time: rows.map((r) => r[0]), level: rows.map((r) => r[1]) } : null;
@@ -60,7 +72,8 @@ function readBattery(records: FitRow[], reports: FitRow[], devices: FitRow[]): R
 function deviceName({ 1: maker, 2: product, 8: name }: FitRow): string | null {
   const brand = MAKERS[Number(maker)];
   const model = typeof name === 'string' ? name : maker === 1 && typeof product === 'number' ? GARMIN[product] ?? `product ${product}` : '';
-  return [brand, model].filter(Boolean).join(' ') || null;
+  // Some makers repeat their brand in the name of the model.
+  return (brand && model.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? model : [brand, model].filter(Boolean).join(' ')) || null;
 }
 
 /** Version of the software in the recording device, not in its sensors. */
@@ -103,6 +116,6 @@ export function parseFit(buffer: ArrayBuffer): Recording {
     sport: SPORTS[Number(sport)] ?? null,
     sensors: readSensors(devices),
     firmware: firmware(all(MESSAGE.creator), devices),
-    battery: readBattery(records, all(MESSAGE.battery), devices),
+    battery: readBattery(records, all(MESSAGE.battery), devices, all(MESSAGE.fileId)),
   });
 }

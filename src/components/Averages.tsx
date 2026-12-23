@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
+import { signedValue } from '../lib/format';
 import { averages, MEASURES, show, type Group } from '../lib/measures';
 import type { DeviceResult } from '../lib/results';
+import { markCosts } from '../lib/usage';
 import { AccuracyByBattery } from './AccuracyByBattery';
 
 const NOTES: Record<Exclude<Group, 'gps'>, string> = {
@@ -14,6 +16,7 @@ export function Averages({ workouts, group, onDevice }: { workouts: DeviceResult
   const measures = useMemo(() => MEASURES.filter((m) => m.group === group), [group]);
   const withMode = group === 'battery';
   const rows = useMemo(() => averages(workouts, measures, withMode), [workouts, measures, withMode]);
+  const costs = useMemo(() => (withMode ? markCosts(workouts) : []), [workouts, withMode]);
   return <>
     {rows.length === 0 ? <p>No results yet.</p> : (
       <div className="scroll">
@@ -45,6 +48,25 @@ export function Averages({ workouts, group, onDevice }: { workouts: DeviceResult
       </div>
     )}
     <p className="muted note">Every workout counts the same. {NOTES[group]}</p>
+    {group === 'battery' && <>
+      <h3>What drains the battery</h3>
+      {costs.length === 0 ? <p className="note muted">Mark what was on in each workout's Battery tab. A device appears here once it has workouts with and without the same thing, in the same GPS mode.</p> : <>
+        <div className="scroll">
+          <table>
+            <thead><tr><th scope="col">Device</th><th scope="col">GPS mode</th><th scope="col">What was on</th><th scope="col">With<small>% per hour</small></th><th scope="col">Without<small>% per hour</small></th><th scope="col">Difference<small>% per hour</small></th><th scope="col">Full battery<small>with / without, h</small></th><th scope="col">Workouts<small>with / without</small></th></tr></thead>
+            <tbody>{costs.map((c) => (
+              <tr key={c.key}>
+                <th scope="row">{c.model}</th><td>{c.mode || '–'}</td><td>{c.mark}</td>
+                <td>{c.on.perHour.toFixed(1)}</td><td>{c.off.perHour.toFixed(1)}</td><td><strong>{signedValue(c.on.perHour - c.off.perHour, 1)}</strong></td>
+                <td>{Math.round(100 / c.on.perHour)} / {Math.round(100 / c.off.perHour)}</td>
+                <td>{c.on.workouts} / {c.off.workouts}{Math.min(c.on.workouts, c.off.workouts) < 3 && <small className="muted">early result</small>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p className="muted note">Things that are often on together cannot be told apart here. For a fair answer, change one thing at a time.</p>
+      </>}
+    </>}
     {group === 'battery' && <AccuracyByBattery workouts={workouts} />}
   </>;
 }

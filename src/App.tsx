@@ -32,6 +32,7 @@ import {
   deleteWorkout, isPacked, listWorkouts, loadWorkout, packWorkout, saveResults, saveWorkout, signature, toWorkout, unpackWorkout,
   type Workout, type WorkoutSummary,
 } from './lib/workouts';
+import { cleanMarksOf } from './lib/usage';
 
 // The map library is large, so load it only when a recording has GPS.
 const TrackMap = lazy(() => import('./components/TrackMap'));
@@ -75,6 +76,7 @@ export function App() {
   const [weights, setWeights] = useState(loadWeights);
   const [library, setLibrary] = useState<WorkoutSummary[]>([]);
   const scoredLibrary = useMemo(() => withScores(library, weights), [library, weights]);
+  const knownMarks = useMemo(() => cleanMarksOf(library.flatMap((w) => w.scores)), [library]);
   const [sensorNames, setSensorNames] = useState(loadSensorNames);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -444,7 +446,7 @@ export function App() {
             ) : current === 'heart' ? (
               <HeartRate tracks={tracks} view={view} onToggle={(id) => toggle(id, 'heartRate')} slot={heartSlot} onSlot={setHeartSlot} />
             ) : current === 'battery' ? (
-              <Battery tracks={tracks} view={view} onChange={patch} />
+              <Battery known={knownMarks} tracks={tracks} view={view} onChange={patch} />
             ) : current === 'accuracy' ? (
               <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
             ) : current === 'gps' ? (

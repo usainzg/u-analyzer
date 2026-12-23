@@ -1,3 +1,4 @@
+import { cleanMarks } from './usage';
 import { MAX_TRACKS } from './palette';
 import type { LatLon } from './gps';
 import { MAX_ROUTE_POINTS, validPoint, type Route } from './route';
@@ -5,7 +6,7 @@ import { addSection, KINDS, type Section, type Surroundings } from './sections';
 import { RESULTS_VERSION, type DeviceResult } from './results';
 import { CHANNELS, type Track } from './types';
 
-export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode' | 'batteryStart' | 'batteryEnd'>;
+export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode' | 'batteryStart' | 'batteryEnd' | 'usage'>;
 export interface SavedFile { fileName: string; data: Blob; settings: TrackSettings }
 export interface Workout {
   id: string;
@@ -43,7 +44,7 @@ export function toWorkout(
     start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
     files: tracks.map((t) => ({
       fileName: t.fileName, data: t.source,
-      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode, batteryStart: t.batteryStart ?? null, batteryEnd: t.batteryEnd ?? null },
+      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode, batteryStart: t.batteryStart ?? null, batteryEnd: t.batteryEnd ?? null, ...(t.usage && { usage: t.usage }) },
     })),
   };
 }
@@ -172,6 +173,7 @@ export function unpackWorkout(source: string, keepIdentity = false): Workout {
       settings: {
         name: text(s.name, fileName), slot, offset: whole(s.offset), leftOnly: s.leftOnly === true, model: text(s.model, ''), mode: text(s.mode, ''),
         batteryStart: level(s.batteryStart), batteryEnd: level(s.batteryEnd),
+        ...(Array.isArray(s.usage) && { usage: cleanMarks(s.usage.filter((m): m is string => typeof m === 'string')) }),
         hidden: [...CHANNELS, 'map' as const].filter((c) => Array.isArray(s.hidden) && s.hidden.includes(c)),
       },
     };
