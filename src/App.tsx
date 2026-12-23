@@ -486,7 +486,7 @@ export function App() {
             ) : current === 'pace' ? (
               <Pace tracks={tracks} view={view} onToggle={(id) => toggle(id, 'speed')} slot={speedSlot} onSlot={setSpeedSlot} />
             ) : current === 'battery' ? (
-              <Battery known={knownMarks} tracks={tracks} view={view} onChange={patch} />
+              <Battery library={library} workoutId={workoutId} known={knownMarks} tracks={tracks} view={view} onChange={patch} />
             ) : current === 'conditions' ? (
               <Conditions tracks={tracks} theme={theme} notes={notes} onNotes={setNotes} onChange={patch} />
             ) : current === 'accuracy' ? (

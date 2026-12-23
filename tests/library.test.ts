@@ -60,6 +60,12 @@ describe('workout backup', () => {
     expect(back.files[0]).toMatchObject({ fileName: 'ride.fit', settings: { name: 'Watch', slot: 3, offset: -6, hidden: ['power', 'map'], leftOnly: true } });
     expect([...new Uint8Array(await back.files[0].data.arrayBuffer())]).toEqual([0, 200, 255]);
   });
+  it('keeps the battery life the maker promises, if it makes sense', async () => {
+    const claim = async (batteryClaim: number | null) => unpackWorkout(await packWorkout(toWorkout('id', 'x', 0, [track({ batteryClaim })]))).files[0].settings.batteryClaim;
+    expect(await claim(41)).toBe(41);
+    expect(await claim(null)).toBeUndefined();
+    expect(await claim(1e9)).toBeUndefined();
+  });
   it('rejects or repairs hostile input', () => {
     const wrap = (files: unknown, version = 1) => JSON.stringify({ format: 'plumbline-workout', version, files });
     for (const bad of ['{', '{}', 'null', wrap([]), wrap([null]), wrap([{ data: '%%' }])]) expect(() => unpackWorkout(bad)).toThrow(/not a u-analyzer/);
