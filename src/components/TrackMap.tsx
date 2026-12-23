@@ -4,10 +4,11 @@ import { LngLatBounds, Map as MapView, Marker, NavigationControl, setWorkerUrl, 
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { BASEMAPS, basemapsAt, loadTileAddress, readTileAddress, saveTileAddress } from '../lib/basemaps';
-import { endsOf, type Box } from '../lib/hiding';
+import { around, endsOf, type Box } from '../lib/hiding';
 import { onCursorTime, setCursorTime } from '../lib/cursor';
 import { momentNear, pathWithin, positionAt } from '../lib/geo';
 import type { LatLon, Spot } from '../lib/gps';
+import type { Place } from '../lib/places';
 import { color, type Theme } from '../lib/palette';
 import type { Track } from '../lib/types';
 import type { Range } from './Chart';
@@ -47,6 +48,10 @@ interface Props {
   onPlace?: (point: LatLon) => void;
   /** What a click places; route points are only shown while drawing a route. */
   placing?: 'route' | 'lap';
+  places?: Place[];
+  /** Set to open the picture tool on one place. */
+  closeUp?: Place | null;
+  onCloseUp?: () => void;
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -54,7 +59,7 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 /** Remembered while moving between tabs. */
 let lastBase: Base = 'none';
 
-export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots, route, lapLine, onPlace, placing = 'route' }: Props) {
+export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots, route, lapLine, onPlace, placing = 'route', places, closeUp, onCloseUp }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView>(undefined);
   const [own, setOwn] = useState(loadTileAddress);
@@ -236,17 +241,33 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     m.fitBounds(box, { padding: 36, maxZoom: 18, duration: still ? 0 : 400 });
   }, [from, to, members]);
 
-  const takePicture = () => {
+  const pinned = places?.map((p) => `${p.id} ${p.at} ${p.name}`).join('|');
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !places) return;
+    const markers = places.map((p) => {
+      const element = document.createElement('div');
+      element.className = 'lap-marker place-marker';
+      element.textContent = p.name || 'Unnamed place';
+      element.style.pointerEvents = 'none';
+      return new Marker({ element, anchor: 'bottom' }).setLngLat([p.at[1], p.at[0]]).addTo(m);
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [pinned]);
+
+  const takePicture = (place?: Place) => {
     const m = map.current, style = m?.getStyle() as StyleSpecification | undefined;
-    if (!m || !style) { setProblem('The map is still loading. Try again in a moment.'); return; }
+    if (!m || !style) { setProblem('The map is still loading. Try again in a moment.'); onCloseUp?.(); return; }
     const line = (data: FeatureCollection) => ({ type: 'geojson' as const, data, tolerance: 0 });
     setPicture({
       style: { ...style, sources: { ...style.sources, paths: line(drawn.current.paths), route: line(drawn.current.route), cursor: line(EMPTY) } },
-      view: m.getBounds().toArray().flat() as Box, title: '', photo: overPhoto, base, ends: endsOf(tracks, route),
+      view: place ? around(place.at, place.radius) : m.getBounds().toArray().flat() as Box, exact: place !== undefined, title: place?.name ?? '', photo: overPhoto, base, ends: endsOf(tracks, route),
       legend: visible.map((t) => ({ name: t.name, color: color(t.slot, theme) })),
-      marks: (spots ?? []).flatMap((s, i) => (s.track.hidden.includes('map') ? [] : [{ at: s.at, text: String(i + 1) }])),
+      marks: (place ? [] : spots ?? []).flatMap((s, i) => (s.track.hidden.includes('map') ? [] : [{ at: s.at, text: String(i + 1) }])),
     });
   };
+
+  useEffect(() => { if (closeUp) takePicture(closeUp); }, [closeUp]);
 
   return (
     <section className="card map" aria-label="GPS map">
@@ -277,8 +298,8 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
         ))}
       </ul>
       <div ref={host} className="map-view" />
-      <div className="actions"><button onClick={takePicture}>Save picture</button></div>
-      {picture && <MapPicture job={picture} onClose={() => setPicture(null)} />}
+      <div className="actions"><button onClick={() => takePicture()}>Save picture</button></div>
+      {picture && <MapPicture job={picture} onClose={() => { setPicture(null); onCloseUp?.(); }} />}
       {base === 'own' && <>
         <form className="actions" onSubmit={(e) => { e.preventDefault(); const url = readTileAddress(typed); if (typed.trim() && !url) { setProblem('The address must start with https:// and contain {z}, {x} and {y}.'); return; } setProblem(''); saveTileAddress(url ?? ''); setOwn(url ?? ''); }}>
           <input aria-label="Tile address" placeholder="https://…/{z}/{x}/{y}.jpg?key=…" value={typed} onChange={(e) => setTyped(e.target.value)} />

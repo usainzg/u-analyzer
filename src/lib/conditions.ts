@@ -1,3 +1,4 @@
+import { readVerdicts } from './places';
 import { isSide, type Side, type Workout } from './duel';
 import { hasGps } from './gps';
 import { SURROUNDINGS, type Surroundings } from './sections';
@@ -34,15 +35,17 @@ export const CHECKS = {
 export type Check = keyof typeof CHECKS;
 export const CHECK_KEYS = Object.keys(CHECKS) as Check[];
 
-export interface TestNotes { checks: Check[]; note: string }
+export interface TestNotes { checks: Check[]; note: string; /** What the person concluded at each key place, by its id. */ verdicts?: Record<string, string> }
 export const NO_NOTES: TestNotes = { checks: [], note: '' };
 export const MAX_NOTE = 1000;
 
 export function readNotes(v: unknown): TestNotes {
-  const n = v as { checks?: unknown; note?: unknown } | null;
+  const n = v as { checks?: unknown; note?: unknown; verdicts?: unknown } | null;
+  const verdicts = readVerdicts(n?.verdicts);
   return {
     checks: CHECK_KEYS.filter((k) => Array.isArray(n?.checks) && n.checks.includes(k)),
     note: typeof n?.note === 'string' ? n.note.slice(0, MAX_NOTE) : '',
+    ...(Object.keys(verdicts).length > 0 && { verdicts }),
   };
 }
 

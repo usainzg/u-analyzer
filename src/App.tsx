@@ -24,6 +24,7 @@ import { MAX_TRACKS, type Theme } from './lib/palette';
 import { readTrack } from './lib/readTrack';
 import { isFootSport } from './lib/recording';
 import type { LatLon } from './lib/gps';
+import { loadPlaces, mergePlaces, placesNear, savePlaces, type Place } from './lib/places';
 import type { Route } from './lib/route';
 import { sampleFiles, sampleRoute, sampleSections } from './lib/sample';
 import { loadWeights, saveWeights, withScores, type Weights } from './lib/gpsScore';
@@ -34,12 +35,13 @@ import { timeBounds } from './lib/series';
 import { suggestOffset, type OffsetSuggestion } from './lib/suggestOffset';
 import { CHANNELS, type Channel, type Track } from './lib/types';
 import {
-  deleteWorkout, isPacked, listWorkouts, loadWorkout, packWorkout, saveResults, saveWorkout, signature, toWorkout, unpackWorkout,
+  deleteWorkout, isPacked, listWorkouts, loadWorkout, packedPlaces, packWorkout, saveResults, saveWorkout, signature, toWorkout, unpackWorkout,
   type Workout, type WorkoutSummary,
 } from './lib/workouts';
 import { cleanMarksOf } from './lib/usage';
 
 // The map library is large, so load it only when a recording has GPS.
+const NO_VERDICTS: Record<string, string> = {};
 const TrackMap = lazy(() => import('./components/TrackMap'));
 
 const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', pace: 'Pace', battery: 'Battery', accuracy: 'Agreement', conditions: 'Conditions' } as const;
@@ -72,6 +74,7 @@ export function App() {
   const [heartSlot, setHeartSlot] = useState<number | null>(null);
   const [speedSlot, setSpeedSlot] = useState<number | null>(null);
   const [notes, setNotes] = useState(NO_NOTES);
+  const [places, setPlaces] = useState(loadPlaces);
   const [planning, setPlanning] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [backedUp, setBackedUp] = useState(loadBackedUp);
@@ -170,8 +173,16 @@ export function App() {
     saveSensorNames(next);
   };
 
+  const changePlaces = useCallback((next: Place[]) => {
+    setPlaces(next);
+    if (!savePlaces(next)) setProblems(['This browser refused to keep your key places, so they will be gone when you close the page.']);
+  }, []);
+  /** Read from storage rather than state, so this stays the same function while places change. */
+  const addPlaces = useCallback((found: Place[]) => { if (found.length) changePlaces(mergePlaces(loadPlaces(), found)); }, [changePlaces]);
+
   const restore = useCallback(async (file: File) => {
     const found = await restoreAll(file);
+    addPlaces(found.places);
     setSensorNames((mine) => { const next = { ...found.names, ...mine }; saveSensorNames(next); return next; });
     setBackedUp((all) => { const next = { ...all, ...found.saved }; saveBackedUp(next); return next; });
     await refreshLibrary();
@@ -180,7 +191,7 @@ export function App() {
       found.kept > 0 && `${found.kept} already here ${found.kept === 1 ? 'was' : 'were'} left as they are.`,
       found.damaged > 0 && `${found.damaged} could not be read.`,
     ].filter(Boolean).join(' '));
-  }, [refreshLibrary]);
+  }, [refreshLibrary, addPlaces]);
 
   const addFiles = useCallback(async (files: File[], sample = false) => {
     if (!files.length) return;
@@ -201,8 +212,9 @@ export function App() {
         }
         if (isPacked(start)) {
           await persist();
-          const workout = unpackWorkout(await file.text());
+          const packed = await file.text(), workout = unpackWorkout(packed);
           await openWorkout(workout);
+          addPlaces(packedPlaces(packed));
           setProblems([]);
           setBusy(false);
           return;
@@ -334,14 +346,14 @@ export function App() {
   const exportCsv = () =>
     download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
   const exportWorkout = async () => {
-    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, speedSlot, notes }));
+    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, speedSlot, notes }), placesNear(places, stored, notes.verdicts));
     download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.u-analyzer`);
   };
 
   const backUpAll = async () => {
     setBusy(true);
     try {
-      const { file, saved } = await packAll(library.map((w) => w.id), sensorNames);
+      const { file, saved } = await packAll(library.map((w) => w.id), sensorNames, undefined, places);
       download(file, `u-analyzer backup ${new Date().toISOString().slice(0, 10)}.u-analyzer`);
       setBackedUp(saved);
       saveBackedUp(saved);
@@ -475,7 +487,9 @@ export function App() {
               <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')}
                 route={route} onRoute={setRoute} sections={sections} onSections={setSections}
                 lapLine={lapLine} onLapLine={setLapLine} savedRoutes={savedRoutes}
-                workoutId={workoutId} library={library} weights={weights} onWeights={changeWeights} />
+                workoutId={workoutId} library={library} weights={weights} onWeights={changeWeights}
+                places={places} onPlaces={changePlaces} verdicts={notes.verdicts ?? NO_VERDICTS}
+                onVerdict={(id, text) => setNotes((n) => ({ ...n, verdicts: { ...n.verdicts, [id]: text } }))} />
             ) : (
               <div className={located.length ? 'overlay with-map' : 'overlay'}>
                 {located.length > 0 && (
