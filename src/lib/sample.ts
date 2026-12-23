@@ -4,12 +4,12 @@ import type { Section } from './sections';
 
 const START = Date.UTC(2026, 4, 9, 8, 0, 0);
 
-/** The exact path the simulated ride follows. */
+/** The exact loop the simulated ride follows, three times round. */
 export const sampleRoute = (): Route => ({
   name: 'Simulated loop',
   points: Array.from({ length: 541 }, (_, i) => {
     const a = (i / 540) * Math.PI * 2;
-    return [45 + 0.03 * Math.sin(a), 5 + 0.05 * Math.cos(a)];
+    return [45 + 0.01 * Math.sin(a), 5 + (0.05 / 3) * Math.cos(a)];
   }),
 });
 
@@ -35,7 +35,7 @@ export function sampleFiles(): File[] {
     d += v / 3.6;
     const a = (i / n) * Math.PI * 2;
     truth.push({ p, h, c: (hard ? 94 : 84) + rand() * 4, v, d, e: 120 + 45 * Math.sin(a * 2) + 12 * Math.sin(a * 7),
-      lat: 45 + 0.03 * Math.sin(a), lon: 5 + 0.05 * Math.cos(a) });
+      lat: 45 + 0.01 * Math.sin(3 * a), lon: 5 + (0.05 / 3) * Math.cos(3 * a) });
   }
   const iso = (i: number, shift: number) => new Date(start + (i + shift) * 1000).toISOString();
 

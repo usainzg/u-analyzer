@@ -1,5 +1,6 @@
 import { clock, day, duration, signed } from '../lib/format';
 import type { Theme } from '../lib/palette';
+import { hasGps } from '../lib/gps';
 import { KIND_LABEL, type SensorNames } from '../lib/sensors';
 import type { OffsetSuggestion } from '../lib/suggestOffset';
 import { CHANNEL_INFO, type Track } from '../lib/types';
@@ -44,6 +45,18 @@ export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemo
           <input type="checkbox" checked={track.leftOnly} onChange={(e) => onChange({ leftOnly: e.target.checked })} />
           Left-only power meter
         </label>
+      )}
+      {hasGps(track) && (
+        <details>
+          <summary>Device and GPS mode{track.mode && `: ${track.mode}`}</summary>
+          <label className="sensor"><span>Device</span>
+            <input placeholder={track.device ?? track.name} value={track.model} onChange={(e) => onChange({ model: e.target.value })} />
+          </label>
+          <label className="sensor"><span>GPS mode</span>
+            <input list="gps-modes" placeholder="Not set" value={track.mode} onChange={(e) => onChange({ mode: e.target.value })} />
+          </label>
+          <p className="muted">Used by the scoreboard. Write them the same way each time.</p>
+        </details>
       )}
       {track.sensors.length > 0 && (
         <details>

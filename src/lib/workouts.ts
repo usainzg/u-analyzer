@@ -1,9 +1,11 @@
 import { MAX_TRACKS } from './palette';
+import type { LatLon } from './gps';
 import { MAX_ROUTE_POINTS, validPoint, type Route } from './route';
 import { addSection, KINDS, type Section, type Surroundings } from './sections';
+import type { Score } from './scoreboard';
 import { CHANNELS, type Track } from './types';
 
-export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly'>;
+export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode'>;
 export interface SavedFile { fileName: string; data: Blob; settings: TrackSettings }
 export interface Workout {
   id: string;
@@ -14,22 +16,26 @@ export interface Workout {
   start: number;
   smoothing: number;
   files: SavedFile[];
-  /** Both are missing from workouts saved before they existed. */
+  /** These are missing from workouts saved before they existed. */
   route?: Route | null;
   sections?: Section[];
+  lapLine?: LatLon | null;
+  /** Worked out when saving, so the scoreboard need not read every file again. */
+  scores?: Score[];
 }
-export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> & { devices: string[] };
+export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> & { scores: Score[]; route: Route | null } & { devices: string[] };
 
 /** Original files are stored, not the parsed data, so later improvements to the readers apply to old workouts. */
 export function toWorkout(
-  id: string, name: string, smoothing: number, tracks: Track[], route: Route | null = null, sections: Section[] = [],
+  id: string, name: string, smoothing: number, tracks: Track[],
+  { route = null, sections = [], lapLine = null }: Pick<Workout, 'route' | 'sections' | 'lapLine'> = {},
 ): Workout {
   return {
-    id, name, smoothing, route, sections, savedAt: Date.now(),
+    id, name, smoothing, route, sections, lapLine, savedAt: Date.now(),
     start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
     files: tracks.map((t) => ({
       fileName: t.fileName, data: t.source,
-      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly },
+      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode },
     })),
   };
 }
@@ -65,7 +71,7 @@ export const deleteWorkout = (id: string) => run('readwrite', (s) => s.delete(id
 export async function listWorkouts(): Promise<WorkoutSummary[]> {
   const all = await run('readonly', (s) => s.getAll() as IDBRequest<Workout[]>);
   return all
-    .map(({ id, name, savedAt, start, files }) => ({ id, name, savedAt, start, devices: files.map((f) => f.settings.name) }))
+    .map(({ id, name, savedAt, start, files, scores, route }) => ({ id, name, savedAt, start, scores: scores ?? [], route: route ?? null, devices: files.map((f) => f.settings.name) }))
     .sort((a, b) => b.start - a.start);
 }
 
@@ -83,7 +89,7 @@ export async function packWorkout(w: Workout): Promise<string> {
   const files = await Promise.all(w.files.map(async (f) => ({
     fileName: f.fileName, settings: f.settings, data: base64(new Uint8Array(await f.data.arrayBuffer())),
   })));
-  return JSON.stringify({ format: FORMAT, version: 1, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], files });
+  return JSON.stringify({ format: FORMAT, version: 1, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, files });
 }
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback);
@@ -125,7 +131,7 @@ export function unpackWorkout(source: string): Workout {
     return {
       fileName, data,
       settings: {
-        name: text(s.name, fileName), slot, offset: whole(s.offset), leftOnly: s.leftOnly === true,
+        name: text(s.name, fileName), slot, offset: whole(s.offset), leftOnly: s.leftOnly === true, model: text(s.model, ''), mode: text(s.mode, ''),
         hidden: [...CHANNELS, 'map' as const].filter((c) => Array.isArray(s.hidden) && s.hidden.includes(c)),
       },
     };
@@ -133,7 +139,7 @@ export function unpackWorkout(source: string): Workout {
   return {
     id: crypto.randomUUID(), name: text(raw.name, 'Imported workout'), savedAt: Date.now(),
     start: whole(raw.start), smoothing: Math.min(60, Math.max(0, whole(raw.smoothing))), files,
-    route: readRouteField(raw.route), sections: readSections(raw.sections),
+    route: readRouteField(raw.route), sections: readSections(raw.sections), lapLine: validPoint(raw.lapLine) ? raw.lapLine : null,
   };
 }
 

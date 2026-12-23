@@ -16,6 +16,8 @@ Compare recordings of one workout from several devices. Files are read in the br
 - `src/lib/gps.ts`: distance from a reference track, worst spots and position delay
 - `src/lib/route.ts`: known routes from files or drawn on the map, and distance from them
 - `src/lib/sections.ts`: stretches marked by surroundings, and scores for each
+- `src/lib/laps.ts`: finds repeated laps and how closely a device repeats itself
+- `src/lib/scoreboard.ts`, `consistency.ts`: devices across workouts, and one device on the same route across days
 - `src/lib/lag.ts`: response delay, and telling a slow sensor from a wrong clock
 - `src/lib/geo.ts`: GPS paths and positions
 - `src/components/`: charts, device panel and summary table

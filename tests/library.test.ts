@@ -9,7 +9,7 @@ import { isPacked, packWorkout, toWorkout, unpackWorkout } from '../src/lib/work
 
 const track = (extra: Partial<Track> = {}): Track => ({
   id: 'x', fileName: 'ride.fit', source: new Blob([new Uint8Array([0, 200, 255])]), name: 'Watch', slot: 0, offset: 0, hidden: [],
-  leftOnly: false, format: 'FIT', device: null, sport: null, sensors: [], battery: null,
+  leftOnly: false, model: '', mode: '', format: 'FIT', device: null, sport: null, sensors: [], battery: null,
   time: [100, 101, 103], channels: { power: [1, null, 3] }, positions: [null, null, null], ...extra,
 });
 

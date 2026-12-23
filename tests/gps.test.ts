@@ -10,7 +10,7 @@ const LAT = 45, k = Math.cos((LAT * Math.PI) / 180);
 /** A place given in metres east and north of a fixed point. */
 const at = (east: number, north: number): [number, number] => [LAT + north * M, 5 + (east * M) / k];
 const track = (time: number[], positions: Track['positions'], extra: Partial<Track> = {}): Track => ({
-  id: 'x', fileName: 'x', source: new Blob(), name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, format: 'FIT',
+  id: 'x', fileName: 'x', source: new Blob(), name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, model: '', mode: '', format: 'FIT',
   device: null, sport: null, sensors: [], battery: null, time, channels: {}, positions, ...extra,
 });
 const ALL: [number, number] = [0, 1e6];

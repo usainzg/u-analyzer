@@ -3,18 +3,23 @@ import { Accuracy } from './components/Accuracy';
 import { BatteryChart } from './components/BatteryChart';
 import { ChannelChart, type View } from './components/ChannelChart';
 import type { Range } from './components/Chart';
+import { DayToDay, dayGroups } from './components/DayToDay';
 import { GpsAccuracy } from './components/GpsAccuracy';
 import { Library } from './components/Library';
+import { Scoreboard } from './components/Scoreboard';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
 import { withLegs } from './lib/analysis';
+import { routeKey } from './lib/consistency';
 import { download, safeFileName, toCsv } from './lib/exporting';
 import { day } from './lib/format';
 import { MAX_TRACKS, type Theme } from './lib/palette';
-import { parseFile } from './lib/parseFile';
+import { readTrack } from './lib/readTrack';
 import { isFootSport } from './lib/recording';
+import type { LatLon } from './lib/gps';
 import type { Route } from './lib/route';
 import { sampleFiles, sampleRoute, sampleSections } from './lib/sample';
+import { scoreWorkout } from './lib/scoreboard';
 import type { Section } from './lib/sections';
 import { loadSensorNames, saveSensorNames } from './lib/sensors';
 import { timeBounds } from './lib/series';
@@ -22,7 +27,7 @@ import { suggestOffset, type OffsetSuggestion } from './lib/suggestOffset';
 import { CHANNELS, type Channel, type Track } from './lib/types';
 import {
   deleteWorkout, isPacked, listWorkouts, loadWorkout, packWorkout, saveWorkout, toWorkout, unpackWorkout,
-  type TrackSettings, type Workout, type WorkoutSummary,
+  type Workout, type WorkoutSummary,
 } from './lib/workouts';
 
 // The map library is large, so load it only when a recording has GPS.
@@ -31,17 +36,6 @@ const TrackMap = lazy(() => import('./components/TrackMap'));
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 const message = (e: unknown) => (e instanceof Error ? e.message : 'could not be read.');
-
-async function readTrack(source: Blob, fileName: string, settings?: TrackSettings): Promise<Track> {
-  const recording = await parseFile(source);
-  return {
-    ...recording, id: crypto.randomUUID(), fileName, source,
-    ...(settings ?? {
-      name: fileName.replace(/\.gz$/i, '').replace(/\.(fit|tcx|gpx|xml)$/i, ''),
-      slot: -1, offset: 0, hidden: [], leftOnly: false,
-    }),
-  };
-}
 
 const pairKey = (a: Track, b: Track) => `${a.id}>${b.id}`;
 
@@ -63,6 +57,7 @@ export function App() {
   const [workoutName, setWorkoutName] = useState('');
   const [route, setRoute] = useState<Route | null>(null);
   const [sections, setSections] = useState<Section[]>([]);
+  const [lapLine, setLapLine] = useState<LatLon | null>(null);
   const [isSample, setIsSample] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'failed'>('saved');
   const [library, setLibrary] = useState<WorkoutSummary[]>([]);
@@ -81,6 +76,7 @@ export function App() {
     setSmoothing(w.smoothing);
     setRoute(w.route ?? null);
     setSections(w.sections ?? []);
+    setLapLine(w.lapLine ?? null);
     setIsSample(false);
     setZoom(null);
     setPace(null);
@@ -96,12 +92,15 @@ export function App() {
     if (!stored.length || isSample) return;
     setSaveState('saving');
     try {
-      await saveWorkout(toWorkout(workoutId, workoutName, smoothing, stored, route, sections));
+      await saveWorkout({
+        ...toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine }),
+        scores: scoreWorkout(stored, route, sections),
+      });
       setSaveState('saved');
     } catch {
       setSaveState('failed');
     }
-  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections]);
+  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections, lapLine]);
   useEffect(() => {
     const timer = setTimeout(() => void persist(), 400);
     return () => clearTimeout(timer);
@@ -149,6 +148,7 @@ export function App() {
       setIsSample(sample);
       setRoute(sample ? sampleRoute() : null);
       setSections(sample ? sampleSections() : []);
+      setLapLine(null);
       setSmoothing(0);
       setPace(null);
       setTab('overlay');
@@ -234,6 +234,12 @@ export function App() {
 
   const powered = useMemo(() => tracks.filter((t) => t.battery), [tracks]);
 
+  const savedRoutes = useMemo(() => {
+    const current = route && routeKey(route);
+    const all = new Map(library.flatMap((w) => (w.route ? [[routeKey(w.route), w.route] as const] : [])));
+    return [...all].filter(([key]) => key !== current).map(([, r]) => r);
+  }, [library, route]);
+
   const openSaved = async (id: string) => {
     setBusy(true);
     try {
@@ -254,7 +260,7 @@ export function App() {
   const exportCsv = () =>
     download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
   const exportWorkout = async () => {
-    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, route, sections));
+    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine }));
     download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.plumbline`);
   };
 
@@ -269,6 +275,7 @@ export function App() {
     <>
       <input ref={picker} type="file" multiple hidden accept=".fit,.tcx,.gpx,.gz,.xml,.plumbline"
         onChange={(e) => { void addFiles([...e.target.files!]); e.target.value = ''; }} />
+      <datalist id="gps-modes">{['GPS only', 'All systems', 'Dual-band', 'Automatic'].map((m) => <option key={m} value={m} />)}</datalist>
       {dragging && <div className="drop-overlay">Drop files to add them</div>}
       <header className="top">
         <h1><img src="/icon.svg" alt="" width="26" height="26" /> Plumbline</h1>
@@ -294,6 +301,12 @@ export function App() {
           <p className="muted">Your files are read in this browser and never uploaded.</p>
           <button className="link" disabled={busy} onClick={() => void addFiles(sampleFiles(), true)}>Try it with a simulated ride</button>
           {library.length > 0 && <Library workouts={library} busy={busy} onOpen={(id) => void openSaved(id)} onDelete={(w) => void deleteSaved(w)} />}
+          {library.some((w) => w.scores.length) && (
+            <div className="insights">
+              <Scoreboard workouts={library} />
+              {dayGroups(library).length > 0 && <DayToDay workouts={library} theme={theme} />}
+            </div>
+          )}
         </main>
       ) : (
         <main className="workspace">
@@ -352,7 +365,8 @@ export function App() {
               <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
             ) : tab === 'gps' && located.length > 0 ? (
               <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')}
-                route={route} onRoute={setRoute} sections={sections} onSections={setSections} />
+                route={route} onRoute={setRoute} sections={sections} onSections={setSections}
+                lapLine={lapLine} onLapLine={setLapLine} savedRoutes={savedRoutes} />
             ) : (
               <div className={located.length ? 'overlay with-map' : 'overlay'}>
                 {located.length > 0 && (

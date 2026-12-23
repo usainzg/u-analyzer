@@ -36,14 +36,17 @@ interface Props {
   spots?: Spot[];
   /** A known route, or the one being drawn. */
   route?: LatLon[];
+  lapLine?: LatLon | null;
   /** Set while drawing: receives each place clicked. */
   onPlace?: (point: LatLon) => void;
+  /** What a click places; route points are only shown while drawing a route. */
+  placing?: 'route' | 'lap';
 }
 
 /** Remembered while moving between tabs. */
 let lastBase: Base = 'none';
 
-export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots, route, onPlace }: Props) {
+export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots, route, lapLine, onPlace, placing = 'route' }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView>(undefined);
   const [base, setBase] = useState<Base>(lastBase);
@@ -151,10 +154,10 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       type: 'FeatureCollection',
       features: [
         ...(line.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line } }] : []),
-        ...(drawing ? line.map((coordinates) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates } })) : []),
+        ...(drawing && placing === 'route' ? line.map((coordinates) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates } })) : []),
       ],
     });
-  }, [route, drawing, ready]);
+  }, [route, drawing, placing, ready]);
 
   useEffect(() => {
     const m = map.current;
@@ -164,6 +167,16 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     m.getCanvas().style.cursor = 'crosshair';
     return () => { m.doubleClickZoom.enable(); m.getCanvas().style.cursor = ''; };
   }, [drawing]);
+
+  useEffect(() => {
+    if (!map.current || !lapLine) return;
+    const element = document.createElement('div');
+    element.className = 'lap-marker';
+    element.textContent = 'Lap';
+    element.style.pointerEvents = 'none';
+    const marker = new Marker({ element, anchor: 'bottom' }).setLngLat([lapLine[1], lapLine[0]]).addTo(map.current);
+    return () => { marker.remove(); };
+  }, [lapLine]);
 
   useEffect(() => {
     const m = map.current;

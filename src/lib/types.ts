@@ -42,6 +42,10 @@ export interface Track extends Recording {
   hidden: (Channel | 'map')[];
   /** The meter measures the left leg and doubles it. */
   leftOnly: boolean;
+  /** Device name for the scoreboard; empty means use what the file says. */
+  model: string;
+  /** Satellite mode it recorded with, in the user's words. */
+  mode: string;
 }
 
 export const CHANNEL_INFO: Record<Channel, { label: string; unit: string; digits: number }> = {

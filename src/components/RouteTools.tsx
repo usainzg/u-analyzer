@@ -9,11 +9,13 @@ interface Props {
   draft: LatLon[] | null;
   onDraft: (draft: LatLon[] | null) => void;
   onRoute: (route: Route | null) => void;
+  /** Routes used in other saved workouts. */
+  saved: Route[];
 }
 
 const km = (route: Route) => `${(routeLength(route) / 1000).toFixed(2)} km`;
 
-export function RouteTools({ route, draft, onDraft, onRoute }: Props) {
+export function RouteTools({ route, draft, onDraft, onRoute, saved }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState('');
 
@@ -26,6 +28,13 @@ export function RouteTools({ route, draft, onDraft, onRoute }: Props) {
       setProblem(`${file.name}: ${e instanceof Error ? e.message : 'could not be read.'}`);
     }
   };
+
+  const reuse = saved.length > 0 && (
+    <select aria-label="Use a saved route" value="" onChange={(e) => onRoute(saved[Number(e.target.value)])}>
+      <option value="" disabled>Use a saved route</option>
+      {saved.map((r, i) => <option key={i} value={i}>{r.name} ({km(r)})</option>)}
+    </select>
+  );
 
   return (
     <section className="card">
@@ -48,13 +57,15 @@ export function RouteTools({ route, draft, onDraft, onRoute }: Props) {
           <button onClick={() => onDraft(route.points)}>Continue drawing</button>
           <button onClick={() => download(new Blob([routeToGpx(route)], { type: 'application/gpx+xml' }), `${safeFileName(route.name)}.gpx`)}>Download GPX</button>
           <button onClick={() => picker.current!.click()}>Replace</button>
+          {reuse}
           <button className="quiet" onClick={() => onRoute(null)}>Remove</button>
         </div>
       ) : <>
-        <p className="muted">Judge every device against the path you really took, instead of against another device.</p>
+        <p className="muted">Judge every device against the path you really took, instead of against another device. Use the same route in later workouts to compare days.</p>
         <div className="actions">
           <button onClick={() => picker.current!.click()}>Load route file</button>
           <button onClick={() => onDraft([])}>Draw on the map</button>
+          {reuse}
         </div>
       </>}
       {problem && <p className="note" role="alert">{problem}</p>}

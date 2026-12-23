@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { clock, duration, signedValue } from '../lib/format';
 import { deviation, gpsStats, worstSpots, MIN_FIXES, type LatLon } from '../lib/gps';
+import { findLaps } from '../lib/laps';
 import { gpsLag } from '../lib/lag';
 import { routeDeviation, OFF_ROUTE, type Route } from '../lib/route';
 import { SURROUNDINGS, type Section } from '../lib/sections';
@@ -8,6 +9,7 @@ import { alignedData } from '../lib/series';
 import type { Track, Values } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Chart, type Range } from './Chart';
+import { LapsCard } from './LapsCard';
 import { RouteTools } from './RouteTools';
 import { Surroundings } from './Surroundings';
 import { Swatch } from './Swatch';
@@ -25,11 +27,15 @@ interface Props {
   onRoute: (route: Route | null) => void;
   sections: Section[];
   onSections: (sections: Section[]) => void;
+  lapLine: LatLon | null;
+  onLapLine: (line: LatLon | null) => void;
+  savedRoutes: Route[];
 }
 
-export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, onRoute, sections, onSections }: Props) {
+export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, onRoute, sections, onSections, lapLine, onLapLine, savedRoutes }: Props) {
   const [referenceId, setReferenceId] = useState(ROUTE);
   const [draft, setDraft] = useState<LatLon[] | null>(null);
+  const [placingLap, setPlacingLap] = useState(false);
   const [limit, setLimit] = useState(10);
   const [hidden, setHidden] = useState<string[]>([]);
   // The route is the default reference whenever there is one.
@@ -53,6 +59,8 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
   const listed = useMemo(() => spots.slice(0, SHOWN), [spots]);
   const at = (t: number) => (view.elapsed ? duration(t - view.origin) : clock(t));
 
+  // One device times the laps for everyone, so all are judged on the same physical laps.
+  const found = useMemo(() => findLaps(reference ?? tracks[0], lapLine), [reference, tracks, lapLine]);
   const bands = useMemo(() => sections.map((x) => ({ from: x.from, to: x.to, label: SURROUNDINGS[x.kind] })), [sections]);
   const comparable = others.length > 0;
 
@@ -60,12 +68,16 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
     <div className="overlay with-map">
       <Suspense fallback={<section className="card map muted">Loading map…</section>}>
         <TrackMap tracks={tracks} range={view.range} bounds={bounds} theme={view.theme} onToggle={onToggleMap} spots={listed}
-          route={draft ?? points} onPlace={draft ? (p) => setDraft((d) => [...(d ?? []), p]) : undefined} />
+          route={draft ?? points} lapLine={lapLine ?? (found && found.laps.length > 1 ? found.line : null)}
+          placing={draft ? 'route' : 'lap'}
+          onPlace={draft ? (p) => setDraft((d) => [...(d ?? []), p]) : placingLap ? (p) => { onLapLine(p); setPlacingLap(false); } : undefined} />
       </Suspense>
       <div className="stack">
-        <RouteTools route={route} draft={draft} onDraft={setDraft}
+        <RouteTools route={route} draft={draft} saved={savedRoutes} onDraft={(d) => { setDraft(d); setPlacingLap(false); }}
           onRoute={(next) => { if (next && next.points !== route?.points) setReferenceId(ROUTE); onRoute(next); }} />
         {!comparable && <section className="card"><p>Add a second recording with GPS, or a known route, to measure accuracy.</p></section>}
+        <LapsCard tracks={tracks} errors={errors} found={found} view={view} chosenLine={lapLine !== null}
+          placing={placingLap} onPlacing={(on) => { setPlacingLap(on); if (on) setDraft(null); }} onAutomatic={() => onLapLine(null)} />
         {comparable && <>
         <section className="card">
           <header><h2>{known ? 'Distance from the known route' : 'Distance from the reference track'} <small>{zoomed ? 'selected section' : 'whole workout'}, unsmoothed</small></h2></header>

@@ -9,7 +9,7 @@ import type { Track } from '../src/lib/types';
 
 const T0 = Date.UTC(2026, 0, 1, 10) / 1000;
 const track = (time: number[], power: (number | null)[], extra: Partial<Track> = {}): Track => ({
-  id: 'x', fileName: 'x', source: new Blob(), sensors: [], battery: null, name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, format: 'FIT', device: null, sport: null,
+  id: 'x', fileName: 'x', source: new Blob(), sensors: [], battery: null, name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, model: '', mode: '', format: 'FIT', device: null, sport: null,
   time, channels: { power }, positions: time.map(() => null), ...extra,
 });
 

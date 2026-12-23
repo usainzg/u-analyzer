@@ -44,6 +44,14 @@ td small { display: block; font-weight: 400; }
 .spot-number, .spot-marker { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 12px system-ui, sans-serif; background: #191919; color: #ffffff; border: 2px solid #ffffff; box-shadow: 0 0 0 1px #191919; }
 .verdicts { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; }
 .verdicts li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.welcome > :not(.insights) { max-width: 580px; }
+.insights { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; text-align: left; margin-top: 14px; }
+.insights .map { padding: 12px 0 0; border: 0; }
+.insights .pickers select { max-width: min(520px, 100%); }
+.insights .pickers label { min-width: 0; max-width: 100%; }
+.scoreboard th:nth-child(2), .scoreboard td:nth-child(2) { text-align: left; }
+.lap-marker { font: 600 12px system-ui, sans-serif; background: #191919; color: #ffffff; border: 2px solid #ffffff; border-radius: 5px; padding: 1px 6px; margin-bottom: 4px; }
+.actions select { max-width: 220px; }
 .library { width: 100%; text-align: left; display: grid; gap: 10px; margin-top: 14px; }
 .library h3 { margin: 0; font-size: 16px; }
 .library ul { display: grid; gap: 8px; }
@@ -58,7 +66,7 @@ details { font-size: 13px; }
 summary { cursor: pointer; color: var(--muted); }
 .sensor { display: grid; gap: 3px; margin: 8px 0; }
 .sensor input { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
-.welcome { max-width: 620px; margin: 9vh auto; padding: 0 20px; display: grid; gap: 18px; justify-items: center; text-align: center; }
+.welcome { max-width: 1100px; grid-template-columns: minmax(0, 1fr); margin: 9vh auto; padding: 0 20px; display: grid; gap: 18px; justify-items: center; text-align: center; }
 .welcome h2 { font-size: clamp(28px, 6vw, 40px); line-height: 1.1; letter-spacing: -0.02em; }
 .dropzone { width: 100%; display: grid; gap: 12px; justify-items: center; padding: 44px 20px; border: 2px dashed var(--line); border-radius: 16px; background: var(--card); }
 .drop-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; pointer-events: none; font-size: 24px; font-weight: 600; background: color-mix(in srgb, var(--page) 85%, transparent); border: 4px dashed var(--accent); }

@@ -8,7 +8,7 @@ const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const M = 180 / Math.PI / 6371008.8, k = Math.cos((45 * Math.PI) / 180);
 const at = (east: number, north: number): [number, number] => [45 + north * M, 5 + (east * M) / k];
 const track = (positions: Track['positions'], extra: Partial<Track> = {}): Track => ({
-  id: 'x', fileName: 'x', source: new Blob(), name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, format: 'FIT',
+  id: 'x', fileName: 'x', source: new Blob(), name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, model: '', mode: '', format: 'FIT',
   device: null, sport: null, sensors: [], battery: null, time: seq(positions.length), channels: {}, positions, ...extra,
 });
 const route = (...points: [number, number][]) => ({ name: 'r', points });
@@ -80,12 +80,15 @@ describe('sections', () => {
   });
   it('travels in a backup, with bad entries dropped', async () => {
     const r = { name: 'Loop', points: [[1, 2], [3, 4]] as [number, number][] };
-    const packed = JSON.parse(await packWorkout(toWorkout('i', 'n', 0, [track([at(0, 0)])], r, [s(5, 9, 'city')])));
+    const packed = JSON.parse(await packWorkout(toWorkout('i', 'n', 0, [track([at(0, 0)], { mode: 'Dual-band' })], { route: r, sections: [s(5, 9, 'city')], lapLine: [1, 2] })));
     const back = unpackWorkout(JSON.stringify(packed));
     expect(back.route).toEqual(r);
+    expect(back.lapLine).toEqual([1, 2]);
+    expect(back.files[0].settings).toMatchObject({ mode: 'Dual-band', model: '' });
     expect(plain(back.sections!)).toEqual([['city', 5, 9]]);
     packed.route.points = [[1, 2], [999, 0], ['x', 1]];
+    packed.lapLine = [500, 'x'];
     packed.sections = [null, { kind: 'moon', from: 1, to: 2 }, { kind: 'open', from: 9, to: 3 }];
-    expect(unpackWorkout(JSON.stringify(packed))).toMatchObject({ route: null, sections: [] });
+    expect(unpackWorkout(JSON.stringify(packed))).toMatchObject({ route: null, sections: [], lapLine: null });
   });
 });
