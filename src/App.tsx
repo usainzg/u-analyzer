@@ -3,16 +3,19 @@ import { Accuracy } from './components/Accuracy';
 import { Battery } from './components/Battery';
 import { ChannelChart, type View } from './components/ChannelChart';
 import type { Range } from './components/Chart';
+import { Conditions } from './components/Conditions';
 import { Elevation } from './components/Elevation';
 import { GpsAccuracy } from './components/GpsAccuracy';
 import { HeartRate } from './components/HeartRate';
 import { Insights } from './components/Insights';
 import { Library } from './components/Library';
+import { PlanTest } from './components/PlanTest';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
 import { withLegs } from './lib/analysis';
 import { isBackup, loadBackedUp, packAll, restoreAll, saveBackedUp } from './lib/backup';
 import { routeKey } from './lib/consistency';
+import { NO_NOTES } from './lib/conditions';
 import { download, safeFileName, toCsv } from './lib/exporting';
 import { day } from './lib/format';
 import { MAX_TRACKS, type Theme } from './lib/palette';
@@ -37,7 +40,7 @@ import { cleanMarksOf } from './lib/usage';
 // The map library is large, so load it only when a recording has GPS.
 const TrackMap = lazy(() => import('./components/TrackMap'));
 
-const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', battery: 'Battery', accuracy: 'Agreement' } as const;
+const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', battery: 'Battery', accuracy: 'Agreement', conditions: 'Conditions' } as const;
 type Tab = keyof typeof TABS;
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -65,6 +68,8 @@ export function App() {
   const [sections, setSections] = useState<Section[]>([]);
   const [lapLine, setLapLine] = useState<LatLon | null>(null);
   const [heartSlot, setHeartSlot] = useState<number | null>(null);
+  const [notes, setNotes] = useState(NO_NOTES);
+  const [planning, setPlanning] = useState(false);
   const [backedUp, setBackedUp] = useState(loadBackedUp);
   const changeWeights = (w: Weights) => { setWeights(w); saveWeights(w); };
   const [notice, setNotice] = useState('');
@@ -94,6 +99,7 @@ export function App() {
     setSections(w.sections ?? []);
     setLapLine(w.lapLine ?? null);
     setHeartSlot(w.heartSlot ?? null);
+    setNotes(w.notes ?? NO_NOTES);
     setIsSample(false);
     setZoom(null);
     setPace(null);
@@ -107,7 +113,7 @@ export function App() {
 
   const persist = useCallback(async () => {
     if (!stored.length || isSample) return;
-    const workout = toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot });
+    const workout = toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, notes });
     const now = `${workoutId} ${signature(workout)}`;
     if (now === inStorage.current) return;
     setSaveState('saving');
@@ -118,7 +124,7 @@ export function App() {
     } catch {
       setSaveState('failed');
     }
-  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections, lapLine, heartSlot]);
+  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections, lapLine, heartSlot, notes]);
   useEffect(() => {
     const timer = setTimeout(() => void persist(), 400);
     return () => clearTimeout(timer);
@@ -211,6 +217,7 @@ export function App() {
       setSections(sample ? sampleSections() : []);
       setLapLine(null);
       setHeartSlot(null);
+      setNotes(NO_NOTES);
       setSmoothing(0);
       setPace(null);
       setTab('overlay');
@@ -321,7 +328,7 @@ export function App() {
   const exportCsv = () =>
     download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
   const exportWorkout = async () => {
-    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot }));
+    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, notes }));
     download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.u-analyzer`);
   };
 
@@ -381,7 +388,9 @@ export function App() {
           <div className="starters">
             <button className="link" disabled={busy} onClick={() => void addFiles(sampleFiles(), true)}>Try it with a simulated ride</button>
             <button className="link" disabled={busy} onClick={() => picker.current!.click()}>Restore a backup</button>
+            <button className="link" aria-expanded={planning} onClick={() => setPlanning(!planning)}>Plan a fair test</button>
           </div>
+          {planning && <PlanTest workouts={library} onClose={() => setPlanning(false)} />}
           {notice && <p role="status">{notice}</p>}
           {library.length > 0 && <Library workouts={library} busy={busy} onOpen={(id) => void openSaved(id)} onDelete={(w) => void deleteSaved(w)}
             unsaved={unsaved} onBackUp={() => void backUpAll()} />}
@@ -447,6 +456,8 @@ export function App() {
               <HeartRate tracks={tracks} view={view} onToggle={(id) => toggle(id, 'heartRate')} slot={heartSlot} onSlot={setHeartSlot} />
             ) : current === 'battery' ? (
               <Battery known={knownMarks} tracks={tracks} view={view} onChange={patch} />
+            ) : current === 'conditions' ? (
+              <Conditions tracks={tracks} theme={theme} notes={notes} onNotes={setNotes} onChange={patch} />
             ) : current === 'accuracy' ? (
               <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
             ) : current === 'gps' ? (

@@ -1,3 +1,4 @@
+import { NO_NOTES, readNotes, readWear, type TestNotes } from './conditions';
 import { cleanMarks } from './usage';
 import { MAX_TRACKS } from './palette';
 import type { LatLon } from './gps';
@@ -6,7 +7,7 @@ import { addSection, KINDS, type Section, type Surroundings } from './sections';
 import { RESULTS_VERSION, type DeviceResult } from './results';
 import { CHANNELS, type Track } from './types';
 
-export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode' | 'batteryStart' | 'batteryEnd' | 'usage'>;
+export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode' | 'batteryStart' | 'batteryEnd' | 'usage' | 'wear'>;
 export interface SavedFile { fileName: string; data: Blob; settings: TrackSettings }
 export interface Workout {
   id: string;
@@ -27,6 +28,8 @@ export interface Workout {
   measured?: number;
   /** Colour slot of the device chosen as heart rate reference. */
   heartSlot?: number | null;
+  /** How the test was done. */
+  notes?: TestNotes;
 }
 export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> & {
   scores: DeviceResult[]; route: Route | null; devices: string[];
@@ -37,14 +40,14 @@ export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> 
 /** Original files are stored, not the parsed data, so later improvements to the readers apply to old workouts. */
 export function toWorkout(
   id: string, name: string, smoothing: number, tracks: Track[],
-  { route = null, sections = [], lapLine = null, heartSlot = null }: Pick<Workout, 'route' | 'sections' | 'lapLine' | 'heartSlot'> = {},
+  { route = null, sections = [], lapLine = null, heartSlot = null, notes = NO_NOTES }: Pick<Workout, 'route' | 'sections' | 'lapLine' | 'heartSlot' | 'notes'> = {},
 ): Workout {
   return {
-    id, name, smoothing, route, sections, lapLine, heartSlot, savedAt: Date.now(),
+    id, name, smoothing, route, sections, lapLine, heartSlot, notes, savedAt: Date.now(),
     start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
     files: tracks.map((t) => ({
       fileName: t.fileName, data: t.source,
-      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode, batteryStart: t.batteryStart ?? null, batteryEnd: t.batteryEnd ?? null, ...(t.usage && { usage: t.usage }) },
+      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode, batteryStart: t.batteryStart ?? null, batteryEnd: t.batteryEnd ?? null, ...(t.usage && { usage: t.usage }), ...(t.wear && { wear: t.wear }) },
     })),
   };
 }
@@ -94,7 +97,7 @@ export async function saveResults(id: string, savedAt: number, scores: DeviceRes
 }
 /** Everything the user can change about a workout, to tell whether there is anything new to save. */
 export const signature = (w: Workout) => JSON.stringify([
-  w.name, w.smoothing, w.route ?? null, w.sections ?? [], w.lapLine ?? null, w.heartSlot ?? null,
+  w.name, w.smoothing, w.route ?? null, w.sections ?? [], w.lapLine ?? null, w.heartSlot ?? null, w.notes ?? NO_NOTES,
   w.files.map((f) => [f.fileName, f.data.size, f.settings]),
 ]);
 export async function listWorkouts(): Promise<WorkoutSummary[]> {
@@ -120,7 +123,7 @@ export async function packWorkout(w: Workout): Promise<string> {
   const files = await Promise.all(w.files.map(async (f) => ({
     fileName: f.fileName, settings: f.settings, data: base64(new Uint8Array(await f.data.arrayBuffer())),
   })));
-  return JSON.stringify({ format: FORMAT, version: 1, id: w.id, savedAt: w.savedAt, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, files });
+  return JSON.stringify({ format: FORMAT, version: 1, id: w.id, savedAt: w.savedAt, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, notes: w.notes ?? NO_NOTES, files });
 }
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback);
@@ -174,6 +177,7 @@ export function unpackWorkout(source: string, keepIdentity = false): Workout {
         name: text(s.name, fileName), slot, offset: whole(s.offset), leftOnly: s.leftOnly === true, model: text(s.model, ''), mode: text(s.mode, ''),
         batteryStart: level(s.batteryStart), batteryEnd: level(s.batteryEnd),
         ...(Array.isArray(s.usage) && { usage: cleanMarks(s.usage.filter((m): m is string => typeof m === 'string')) }),
+        ...(readWear(s.wear) && { wear: readWear(s.wear) }),
         hidden: [...CHANNELS, 'map' as const].filter((c) => Array.isArray(s.hidden) && s.hidden.includes(c)),
       },
     };
@@ -185,6 +189,7 @@ export function unpackWorkout(source: string, keepIdentity = false): Workout {
     start: whole(raw.start), smoothing: Math.min(60, Math.max(0, whole(raw.smoothing))), files,
     route: readRouteField(raw.route), sections: readSections(raw.sections), lapLine: validPoint(raw.lapLine) ? raw.lapLine : null,
     heartSlot: typeof raw.heartSlot === 'number' && slots.has(raw.heartSlot) ? raw.heartSlot : null,
+    notes: readNotes(raw.notes),
   };
 }
 

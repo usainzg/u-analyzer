@@ -1,3 +1,5 @@
+import type { Wear } from './conditions';
+
 export const CHANNELS = ['heartRate', 'power', 'powerLeft', 'powerRight', 'cadence', 'speed', 'elevation', 'distance'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
@@ -54,6 +56,8 @@ export interface Track extends Recording {
   batteryEnd?: number | null;
   /** What was switched on, as ticked by the user. Left out until they change it. */
   usage?: string[];
+  /** Where it was worn, when the user said so. */
+  wear?: Wear | null;
 }
 
 export const CHANNEL_INFO: Record<Channel, { label: string; unit: string; digits: number }> = {
