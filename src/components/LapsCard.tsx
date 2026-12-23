@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { duration } from '../lib/format';
 import { summarise } from '../lib/gps';
-import { MAX_LAPS, repeatability, type Laps } from '../lib/laps';
+import { MAX_LAPS, type Laps } from '../lib/laps';
+import { repeatabilityOf } from '../lib/routeResult';
 import type { Track, Values } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
@@ -20,7 +21,7 @@ interface Props {
 export function LapsCard({ tracks, errors, found, view, chosenLine, placing, onPlacing, onAutomatic }: Props) {
   const laps = found?.laps ?? [];
   const rows = useMemo(() => tracks.map((track) => ({
-    track, result: repeatability(track, found?.laps ?? []),
+    track, result: found && repeatabilityOf(track, found),
     perLap: (found?.laps ?? []).map((lap) => (errors.has(track) ? summarise(track, errors.get(track)!, [lap]) : null)),
   })), [tracks, errors, found]);
 

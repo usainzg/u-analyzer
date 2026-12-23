@@ -5,15 +5,28 @@ import type { Recording } from './types';
 const all = (el: Document | Element, name: string) => [...el.getElementsByTagNameNS('*', name)];
 const text = (el: Document | Element, name: string) => all(el, name)[0]?.textContent?.trim() || null;
 
-function firstNumber(el: Element, ...names: string[]): number | null {
+/** The first element of each name inside a point. One visit, because long files have tens of thousands of points. */
+function contents(point: Element): Map<string, Element> {
+  const found = new Map<string, Element>();
+  const visit = (parent: Element) => {
+    for (let el = parent.firstElementChild; el; el = el.nextElementSibling) {
+      if (!found.has(el.localName)) found.set(el.localName, el);
+      visit(el);
+    }
+  };
+  visit(point);
+  return found;
+}
+
+function firstNumber(from: Element | Map<string, Element>, ...names: string[]): number | null {
   for (const name of names) {
-    const t = text(el, name);
+    const t = from instanceof Map ? from.get(name)?.textContent?.trim() || null : text(from, name);
     if (t !== null && Number.isFinite(Number(t))) return Number(t);
   }
   return null;
 }
 const scale = (v: number | null, k: number) => (v === null ? null : v * k);
-const seconds = (el: Element, name: string) => Date.parse(text(el, name) ?? '') / 1000;
+const seconds = (from: Map<string, Element>, name: string) => Date.parse(from.get(name)?.textContent?.trim() ?? '') / 1000;
 
 export function parseXml(source: string): Recording {
   const doc = new DOMParser().parseFromString(source.replace(/^\uFEFF?\s*/, ''), 'application/xml');
@@ -25,8 +38,8 @@ export function parseXml(source: string): Recording {
 }
 
 function parseTcx(doc: Document): Recording {
-  const samples = all(doc, 'Trackpoint').map((p): Sample => {
-    const hr = all(p, 'HeartRateBpm')[0];
+  const samples = all(doc, 'Trackpoint').map((point): Sample => {
+    const p = contents(point), hr = p.get('HeartRateBpm');
     return {
       time: seconds(p, 'Time'),
       lat: firstNumber(p, 'LatitudeDegrees'),
@@ -49,17 +62,20 @@ function parseTcx(doc: Document): Recording {
 }
 
 function parseGpx(doc: Document): Recording {
-  const samples = all(doc, 'trkpt').map((p): Sample => ({
-    time: seconds(p, 'time'),
-    lat: Number(p.getAttribute('lat') ?? NaN),
-    lon: Number(p.getAttribute('lon') ?? NaN),
-    heartRate: firstNumber(p, 'hr', 'heartrate'),
-    power: firstNumber(p, 'power', 'PowerInWatts'),
-    cadence: firstNumber(p, 'cad', 'cadence'),
-    speed: scale(firstNumber(p, 'speed'), 3.6),
-    elevation: firstNumber(p, 'ele'),
-    distance: null,
-  }));
+  const samples = all(doc, 'trkpt').map((point): Sample => {
+    const p = contents(point);
+    return {
+      time: seconds(p, 'time'),
+      lat: Number(point.getAttribute('lat') ?? NaN),
+      lon: Number(point.getAttribute('lon') ?? NaN),
+      heartRate: firstNumber(p, 'hr', 'heartrate'),
+      power: firstNumber(p, 'power', 'PowerInWatts'),
+      cadence: firstNumber(p, 'cad', 'cadence'),
+      speed: scale(firstNumber(p, 'speed'), 3.6),
+      elevation: firstNumber(p, 'ele'),
+      distance: null,
+    };
+  });
   const track = all(doc, 'trk')[0];
   return buildRecording(samples, {
     format: 'GPX',

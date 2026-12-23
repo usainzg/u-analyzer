@@ -1,5 +1,5 @@
 import { pathLengthOf, type LatLon } from './gps';
-import { findLaps, repeatability, type Laps } from './laps';
+import { findLaps, repeatability, type Laps, type Repeatability } from './laps';
 import { remember } from './remember';
 import { follow, type Route, type RouteMatch } from './route';
 import type { Track } from './types';
@@ -20,6 +20,9 @@ export const PARTS = 200;
 const FAR = 20;
 
 export const lapsOf = (track: Track, line: LatLon | null): Laps | null => remember(track.positions, 'laps', [track.offset, line], () => findLaps(track, line));
+
+export const repeatabilityOf = (track: Track, laps: Laps): Repeatability | null =>
+  remember(track.positions, 'repeatability', [track.offset, laps], () => repeatability(track, laps.laps));
 
 /**
  * Recorded length against the ground really covered. Only stretches followed without a break count, and
@@ -61,7 +64,7 @@ export function lengthErrors(track: Track, matches: (RouteMatch | null)[]): Pick
 const middle = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 
 export function routeResult(route: Route, track: Track, laps: Laps | null): RouteResult | null {
-  return remember(track.positions, 'route', [route.points, laps, track.channels.distance], () => {
+  return remember(track.positions, 'route', [route.points, laps, track.offset, track.channels.distance], () => {
     const matches = follow(route, track);
     const found = matches.filter((m): m is RouteMatch => m !== null);
     if (found.length < 30) return null;
@@ -70,7 +73,7 @@ export function routeResult(route: Route, track: Track, laps: Laps | null): Rout
     for (const m of found) parts[Math.min(PARTS - 1, Math.floor((m.along / total) * PARTS))].push(m.side);
     return {
       far: found.filter((m) => m.distance > FAR).length / found.length,
-      laps: laps && laps.laps.length > 1 ? repeatability(track, laps.laps)?.median ?? null : null,
+      laps: laps && laps.laps.length > 1 ? repeatabilityOf(track, laps)?.median ?? null : null,
       ...lengthErrors(track, matches),
       profile: parts.map((p) => (p.length ? Math.round(middle(p) * 10) / 10 : null)),
     };

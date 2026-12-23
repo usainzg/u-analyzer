@@ -42,17 +42,19 @@ export function deviation(reference: Track, track: Track): Values {
     const time = track.time[i] + track.offset;
     const [x, y] = project(p);
     while (start < path.length && path[start].time < time - NEARBY) start++;
-    let best = Infinity;
+    let best = Infinity, near = false;
     for (let k = start; k + 1 < path.length && path[k].time <= time + NEARBY; k++) {
       const a = path[k], b = path[k + 1];
       if (b.time - a.time > limit) continue;
-      const dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1];
-      const along = dx || dy ? Math.min(1, Math.max(0, ((x - a.at[0]) * dx + (y - a.at[1]) * dy) / (dx * dx + dy * dy))) : 0;
-      best = Math.min(best, Math.hypot(x - a.at[0] - along * dx, y - a.at[1] - along * dy));
+      const ox = x - a.at[0], oy = y - a.at[1], dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1];
+      let along = dx || dy ? (ox * dx + oy * dy) / (dx * dx + dy * dy) : 0;
+      along = along < 0 ? 0 : along > 1 ? 1 : along;
+      const ex = ox - along * dx, ey = oy - along * dy;
+      best = Math.min(best, ex * ex + ey * ey);
     }
     // With no reference close to this moment there is nothing to judge against.
-    const near = path[start] && path.slice(start, start + 200).some((f) => Math.abs(f.time - time) <= limit);
-    return near && best < Infinity ? best : null;
+    for (let k = start; k < path.length && k < start + 200 && path[k].time <= time + limit && !near; k++) near = path[k].time >= time - limit;
+    return near && best < Infinity ? Math.sqrt(best) : null;
   });
 }
 

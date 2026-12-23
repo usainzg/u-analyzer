@@ -46,11 +46,21 @@ function crossings(path: Step[], [x, y]: [number, number]): number[] {
     lastTravelled = travelled;
     out.push(Math.round(time));
   };
-  for (const s of path) {
+  for (let i = 0; i < path.length; i++) {
+    const s = path[i];
     const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], length = Math.hypot(dx, dy);
     const along = Math.min(1, Math.max(0, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / length ** 2));
     const distance = Math.hypot(x - s.a[0] - along * dx, y - s.a[1] - along * dy);
-    if (distance > REACH) { finish(); continue; }
+    if (distance > REACH) {
+      finish();
+      // It takes at least this much travel to come within reach again, so the steps before that cannot matter.
+      const next = s.travelled + along * length + distance - REACH - 1;
+      let low = i + 1, high = path.length;
+      while (low < high) { const mid = (low + high) >> 1; if (path[mid].travelled < next) low = mid + 1; else high = mid; }
+      // The step under way at that point may already reach it.
+      i = Math.max(i, low - 2);
+      continue;
+    }
     if (!best || distance < best.distance) {
       best = { distance, time: s.from + along * (s.to - s.from), travelled: s.travelled + along * length, way: [dx / length, dy / length] };
     }
