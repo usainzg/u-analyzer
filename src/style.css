@@ -31,6 +31,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 .workout-name { flex: 0 1 320px; min-width: 0; font-weight: 600; background: none; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; }
 .workout-name:hover, .workout-name:focus { border-color: var(--line); }
 
+td small { display: block; font-weight: 400; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+.actions input { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.actions .primary { padding: 5px 12px; }
+.sections { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 13px; }
+.sections li { display: flex; border: 1px solid var(--line); border-radius: 8px; }
+.sections button { border: 0; background: none; padding: 4px 8px; }
 .spots { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .spots button { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border-color: transparent; text-align: left; font-size: 14px; }
 .spots button:hover { border-color: var(--line); }

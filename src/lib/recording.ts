@@ -25,7 +25,7 @@ export function buildRecording(
     bySecond.set(time, merged);
   }
   const rows = [...bySecond.values()].sort((a, b) => a.time - b.time);
-  if (rows.length < 2) throw new Error('No timestamped data points were found in this file.');
+  if (rows.length < 2) throw new Error('No timestamped data points were found in this file. If it is a planned route, load it as a known route in the GPS tab.');
 
   const channels: Recording['channels'] = {};
   for (const c of CHANNELS) {

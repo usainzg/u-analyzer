@@ -1,10 +1,28 @@
 import { Encoder, Profile } from '@garmin/fitsdk';
+import type { Route } from './route';
+import type { Section } from './sections';
+
+const START = Date.UTC(2026, 4, 9, 8, 0, 0);
+
+/** The exact path the simulated ride follows. */
+export const sampleRoute = (): Route => ({
+  name: 'Simulated loop',
+  points: Array.from({ length: 541 }, (_, i) => {
+    const a = (i / 540) * Math.PI * 2;
+    return [45 + 0.03 * Math.sin(a), 5 + 0.05 * Math.cos(a)];
+  }),
+});
+
+export const sampleSections = (): Section[] => [
+  { id: 'sample-open', kind: 'open', from: START / 1000 + 120, to: START / 1000 + 900 },
+  { id: 'sample-trees', kind: 'trees', from: START / 1000 + 980, to: START / 1000 + 1100 },
+];
 
 /** Simulated ride recorded by three imaginary devices, so the app can be tried without files. */
 export function sampleFiles(): File[] {
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
-  const start = Date.UTC(2026, 4, 9, 8, 0, 0);
+  const start = START;
   const n = 2700;
   const truth: { p: number; h: number; c: number; v: number; e: number; d: number; lat: number; lon: number }[] = [];
   let h = 95, d = 0, wander = 0, v = 20;

@@ -1,4 +1,6 @@
 import { MAX_TRACKS } from './palette';
+import { MAX_ROUTE_POINTS, validPoint, type Route } from './route';
+import { addSection, KINDS, type Section, type Surroundings } from './sections';
 import { CHANNELS, type Track } from './types';
 
 export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly'>;
@@ -12,13 +14,18 @@ export interface Workout {
   start: number;
   smoothing: number;
   files: SavedFile[];
+  /** Both are missing from workouts saved before they existed. */
+  route?: Route | null;
+  sections?: Section[];
 }
-export type WorkoutSummary = Omit<Workout, 'files' | 'smoothing'> & { devices: string[] };
+export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> & { devices: string[] };
 
 /** Original files are stored, not the parsed data, so later improvements to the readers apply to old workouts. */
-export function toWorkout(id: string, name: string, smoothing: number, tracks: Track[]): Workout {
+export function toWorkout(
+  id: string, name: string, smoothing: number, tracks: Track[], route: Route | null = null, sections: Section[] = [],
+): Workout {
   return {
-    id, name, smoothing, savedAt: Date.now(),
+    id, name, smoothing, route, sections, savedAt: Date.now(),
     start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
     files: tracks.map((t) => ({
       fileName: t.fileName, data: t.source,
@@ -76,11 +83,27 @@ export async function packWorkout(w: Workout): Promise<string> {
   const files = await Promise.all(w.files.map(async (f) => ({
     fileName: f.fileName, settings: f.settings, data: base64(new Uint8Array(await f.data.arrayBuffer())),
   })));
-  return JSON.stringify({ format: FORMAT, version: 1, name: w.name, start: w.start, smoothing: w.smoothing, files });
+  return JSON.stringify({ format: FORMAT, version: 1, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], files });
 }
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback);
 const whole = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0);
+
+function readRouteField(v: unknown): Route | null {
+  const r = v as { name?: unknown; points?: unknown } | null;
+  if (!r || !Array.isArray(r.points)) return null;
+  const points = r.points.slice(0, MAX_ROUTE_POINTS).filter(validPoint);
+  return points.length > 1 ? { name: text(r.name, 'Route'), points } : null;
+}
+
+function readSections(v: unknown): Section[] {
+  let out: Section[] = [];
+  for (const s of (Array.isArray(v) ? v.slice(0, 500) : []) as Record<string, unknown>[]) {
+    const from = whole(s?.from), to = whole(s?.to);
+    if (KINDS.includes(s?.kind as Surroundings) && to > from) out = addSection(out, { id: crypto.randomUUID(), kind: s.kind as Surroundings, from, to });
+  }
+  return out;
+}
 
 /** Backups may come from someone else, so every field is checked rather than trusted. */
 export function unpackWorkout(source: string): Workout {
@@ -110,6 +133,7 @@ export function unpackWorkout(source: string): Workout {
   return {
     id: crypto.randomUUID(), name: text(raw.name, 'Imported workout'), savedAt: Date.now(),
     start: whole(raw.start), smoothing: Math.min(60, Math.max(0, whole(raw.smoothing))), files,
+    route: readRouteField(raw.route), sections: readSections(raw.sections),
   };
 }
 

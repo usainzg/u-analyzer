@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { onCursorTime, setCursorTime } from '../lib/cursor';
 import { momentNear, pathWithin, positionAt } from '../lib/geo';
-import type { Spot } from '../lib/gps';
+import type { LatLon, Spot } from '../lib/gps';
 import { color, type Theme } from '../lib/palette';
 import type { Track } from '../lib/types';
 import type { Range } from './Chart';
@@ -34,20 +34,24 @@ interface Props {
   onToggle: (id: string) => void;
   /** Numbered places to point out, in list order. */
   spots?: Spot[];
+  /** A known route, or the one being drawn. */
+  route?: LatLon[];
+  /** Set while drawing: receives each place clicked. */
+  onPlace?: (point: LatLon) => void;
 }
 
 /** Remembered while moving between tabs. */
 let lastBase: Base = 'none';
 
-export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots }: Props) {
+export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots, route, onPlace }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapView>(undefined);
   const [base, setBase] = useState<Base>(lastBase);
   const [ready, setReady] = useState(0);
   const [problem, setProblem] = useState('');
   const visible = tracks.filter((t) => !t.hidden.includes('map'));
-  const live = useRef({ visible, range, theme });
-  live.current = { visible, range, theme };
+  const live = useRef({ visible, range, theme, onPlace });
+  live.current = { visible, range, theme, onPlace };
   const [from, to] = range;
 
   useEffect(() => {
@@ -67,6 +71,13 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       // Zero tolerance: draw every recorded point instead of a simplified line.
       m.addSource('paths', { type: 'geojson', data: empty, tolerance: 0 });
       m.addSource('cursor', { type: 'geojson', data: empty });
+      m.addSource('route', { type: 'geojson', data: empty, tolerance: 0 });
+      m.addLayer({ id: 'route-edge', type: 'line', source: 'route', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#ffffff', 'line-width': 6 } });
+      m.addLayer({ id: 'route', type: 'line', source: 'route', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#191919', 'line-width': 3, 'line-dasharray': [2, 1] } });
+      m.addLayer({
+        id: 'route-points', type: 'circle', source: 'route', filter: ['==', ['geometry-type'], 'Point'],
+        paint: { 'circle-color': '#ffffff', 'circle-radius': 4, 'circle-stroke-color': '#191919', 'circle-stroke-width': 2 },
+      });
       m.addLayer({
         id: 'context', type: 'line', source: 'paths', filter: ['!', ['get', 'active']],
         paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.35 },
@@ -94,6 +105,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       }
       setCursorTime(best && best.pixels < 24 ? best.time : null, 'map');
     });
+    m.on('click', (e) => live.current.onPlace?.([e.lngLat.lat, e.lngLat.lng]));
     m.on('mouseout', () => setCursorTime(null, 'map'));
     const stop = onCursorTime((time) => {
       const { visible, theme } = live.current;
@@ -130,6 +142,29 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     });
   }, [tracks, from, to, bounds, theme, ready]);
 
+  const drawing = onPlace !== undefined;
+  useEffect(() => {
+    const source = map.current?.getSource<GeoJSONSource>('route');
+    if (!ready || !source) return;
+    const line = (route ?? []).map(([lat, lon]) => [lon, lat]);
+    source.setData({
+      type: 'FeatureCollection',
+      features: [
+        ...(line.length > 1 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line } }] : []),
+        ...(drawing ? line.map((coordinates) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates } })) : []),
+      ],
+    });
+  }, [route, drawing, ready]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !drawing) return;
+    // Two quick clicks are two points, not a zoom.
+    m.doubleClickZoom.disable();
+    m.getCanvas().style.cursor = 'crosshair';
+    return () => { m.doubleClickZoom.enable(); m.getCanvas().style.cursor = ''; };
+  }, [drawing]);
+
   useEffect(() => {
     const m = map.current;
     if (!m || !spots) return;
@@ -138,6 +173,8 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
       element.className = 'spot-marker';
       element.textContent = String(spots.indexOf(s) + 1);
       element.title = `${s.track.name}: ${s.peak.toFixed(0)} m off`;
+      // Let clicks through to the map while a route is drawn.
+      element.style.pointerEvents = 'none';
       return new Marker({ element }).setLngLat(s.at).addTo(m);
     });
     return () => markers.forEach((marker) => marker.remove());

@@ -1,29 +1,47 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { clock, duration, signedValue } from '../lib/format';
-import { deviation, gpsStats, worstSpots, MIN_FIXES } from '../lib/gps';
+import { deviation, gpsStats, worstSpots, MIN_FIXES, type LatLon } from '../lib/gps';
 import { gpsLag } from '../lib/lag';
+import { routeDeviation, OFF_ROUTE, type Route } from '../lib/route';
+import { SURROUNDINGS, type Section } from '../lib/sections';
 import { alignedData } from '../lib/series';
 import type { Track, Values } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Chart, type Range } from './Chart';
+import { RouteTools } from './RouteTools';
+import { Surroundings } from './Surroundings';
 import { Swatch } from './Swatch';
 
 const TrackMap = lazy(() => import('./TrackMap'));
 const LIMITS = [5, 10, 20, 50];
 const SHOWN = 8;
 
-interface Props { tracks: Track[]; view: View; bounds: Range; zoomed: boolean; onToggleMap: (id: string) => void }
+const ROUTE = 'route';
 
-export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap }: Props) {
-  const [referenceId, setReferenceId] = useState('');
+interface Props {
+  tracks: Track[]; view: View; bounds: Range; zoomed: boolean;
+  onToggleMap: (id: string) => void;
+  route: Route | null;
+  onRoute: (route: Route | null) => void;
+  sections: Section[];
+  onSections: (sections: Section[]) => void;
+}
+
+export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, onRoute, sections, onSections }: Props) {
+  const [referenceId, setReferenceId] = useState(ROUTE);
+  const [draft, setDraft] = useState<LatLon[] | null>(null);
   const [limit, setLimit] = useState(10);
   const [hidden, setHidden] = useState<string[]>([]);
-  const reference = tracks.find((t) => t.id === referenceId) ?? tracks[0];
+  // The route is the default reference whenever there is one.
+  const known = route && referenceId === ROUTE ? route : null;
+  const points = known?.points;
+  const reference = known ? null : tracks.find((t) => t.id === referenceId) ?? tracks[0];
+  const referenceName = known ? known.name : reference!.name;
   const others = useMemo(() => tracks.filter((t) => t !== reference), [tracks, reference]);
   const [from, to] = view.range;
 
-  const errors = useMemo(() => new Map<Track, Values>(others.map((t) => [t, deviation(reference, t)])), [others, reference]);
-  const lags = useMemo(() => new Map(others.map((t) => [t, gpsLag(t, reference)])), [others, reference]);
+  const errors = useMemo(() => new Map<Track, Values>(others.map((t) => [t, points ? routeDeviation({ name: '', points }, t) : deviation(reference!, t)])), [others, reference, points]);
+  const lags = useMemo(() => new Map(others.map((t) => [t, reference && gpsLag(t, reference)])), [others, reference]);
   const data = useMemo(() => alignedData(others, (t) => errors.get(t)!, view.smoothing), [others, errors, view.smoothing]);
   const rows = useMemo(
     () => others.map((track) => ({ track, stats: gpsStats(reference, track, errors.get(track)!, [from, to]) })),
@@ -35,21 +53,26 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap }: Props
   const listed = useMemo(() => spots.slice(0, SHOWN), [spots]);
   const at = (t: number) => (view.elapsed ? duration(t - view.origin) : clock(t));
 
-  if (tracks.length < 2) {
-    return <section className="card"><p>Add at least two recordings with GPS to compare where they place you.</p></section>;
-  }
+  const bands = useMemo(() => sections.map((x) => ({ from: x.from, to: x.to, label: SURROUNDINGS[x.kind] })), [sections]);
+  const comparable = others.length > 0;
 
   return (
     <div className="overlay with-map">
       <Suspense fallback={<section className="card map muted">Loading map…</section>}>
-        <TrackMap tracks={tracks} range={view.range} bounds={bounds} theme={view.theme} onToggle={onToggleMap} spots={listed} />
+        <TrackMap tracks={tracks} range={view.range} bounds={bounds} theme={view.theme} onToggle={onToggleMap} spots={listed}
+          route={draft ?? points} onPlace={draft ? (p) => setDraft((d) => [...(d ?? []), p]) : undefined} />
       </Suspense>
       <div className="stack">
+        <RouteTools route={route} draft={draft} onDraft={setDraft}
+          onRoute={(next) => { if (next && next.points !== route?.points) setReferenceId(ROUTE); onRoute(next); }} />
+        {!comparable && <section className="card"><p>Add a second recording with GPS, or a known route, to measure accuracy.</p></section>}
+        {comparable && <>
         <section className="card">
-          <header><h2>Distance from the reference track <small>{zoomed ? 'selected section' : 'whole workout'}, unsmoothed</small></h2></header>
+          <header><h2>{known ? 'Distance from the known route' : 'Distance from the reference track'} <small>{zoomed ? 'selected section' : 'whole workout'}, unsmoothed</small></h2></header>
           <div className="pickers">
             <label>Reference
-              <select value={reference.id} onChange={(e) => setReferenceId(e.target.value)}>
+              <select value={known ? ROUTE : reference!.id} onChange={(e) => setReferenceId(e.target.value)}>
+                {route && <option value={ROUTE}>Known route: {route.name}</option>}
                 {tracks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </label>
@@ -63,9 +86,9 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap }: Props
                   <th scope="col">95% within<small>m</small></th>
                   <th scope="col">Worst<small>m</small></th>
                   <th scope="col">Within 5 m<small>of fixes</small></th>
-                  <th scope="col">Track length<small>km, difference</small></th>
+                  <th scope="col">Track length<small>{known ? 'km' : 'km, difference'}</small></th>
                   <th scope="col">Lost signal<small>times, total</small></th>
-                  <th scope="col">Delay<small>overall, s</small></th>
+                  {!known && <th scope="col">Delay<small>overall, s</small></th>}
                 </tr>
               </thead>
               <tbody>
@@ -82,7 +105,7 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap }: Props
                         <td>{(stats.length / 1000).toFixed(2)}{stats.lengthPercent !== null && ` (${signedValue(stats.lengthPercent, 1)}%)`}</td>
                         <td>{stats.missing.count ? `${stats.missing.count}, ${duration(stats.missing.seconds)}` : 'None'}</td>
                       </> : <td colSpan={6}>Fewer than {MIN_FIXES} comparable positions here</td>}
-                      <td>{lag ? signedValue(lag.seconds, 0) : '–'}</td>
+                      {!known && <td>{lag ? signedValue(lag.seconds, 0) : '–'}</td>}
                     </tr>
                   );
                 })}
@@ -90,16 +113,20 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap }: Props
             </table>
           </div>
           <p className="muted note">
-            Measured sideways to the reference path, so a delay does not count as a position error. The reference has errors of its own:
-            these numbers show disagreement, not which device is right.
+            Measured sideways to the reference path, so a delay does not count as a position error.{' '}
+            {known
+              ? `Positions more than ${OFF_ROUTE} m away count as off the route and are left out. If you kept to one side of the path, part of the distance is real.`
+              : 'The reference has errors of its own: these numbers show disagreement, not which device is right.'}
           </p>
         </section>
 
         <Chart {...view} title="Distance from reference" unit="m" data={data} includeZero
-          note={`How far each device is from the path of ${reference.name}.`}
+          note={`How far each device is from the path of ${referenceName}.`} bands={bands}
           lines={others.map((t) => ({ id: t.id, name: t.name, slot: t.slot, hidden: hidden.includes(t.id) }))}
           format={(v) => (v === null || v === undefined ? '–' : v.toFixed(1))}
           onToggle={(id) => setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]))} />
+
+        <Surroundings tracks={others} errors={errors} sections={sections} view={view} zoomed={zoomed} bounds={bounds} onSections={onSections} at={at} />
 
         <section className="card">
           <header>
@@ -127,6 +154,7 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap }: Props
           )}
           {spots.length > SHOWN && <p className="muted note">Showing the {SHOWN} largest of {spots.length}.</p>}
         </section>
+        </>}
       </div>
     </div>
   );

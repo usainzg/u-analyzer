@@ -13,6 +13,9 @@ const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14
 const DURATIONS = [1, 5, 15, 60, 300, 1200, 3600, 10800, 36000];
 const HEIGHT = 210;
 
+/** A labelled stretch of time, shaded behind the lines. */
+export interface Band { from: number; to: number; label: string }
+
 export interface Line { id: string; name: string; slot: number; hidden: boolean }
 
 interface Props {
@@ -31,6 +34,7 @@ interface Props {
   origin: number;
   elapsed: boolean;
   theme: Theme;
+  bands?: Band[];
   onRange?: (range: Range | null) => void;
   onToggle: (id: string) => void;
 }
@@ -96,6 +100,23 @@ export function Chart(props: Props) {
         })),
       ],
       hooks: {
+        drawClear: [(self) => {
+          const { ctx, bbox } = self;
+          const ratio = devicePixelRatio || 1;
+          for (const band of live.current.bands ?? []) {
+            const clamp = (t: number) => Math.min(bbox.left + bbox.width, Math.max(bbox.left, self.valToPos(t, 'x', true)));
+            const a = clamp(band.from), b = clamp(band.to);
+            if (b - a < 1) continue;
+            ctx.save();
+            ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)';
+            ctx.fillRect(a, bbox.top, b - a, bbox.height);
+            ctx.fillStyle = ink;
+            ctx.font = `${11 * ratio}px system-ui, sans-serif`;
+            ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+            if (ctx.measureText(band.label).width + 8 * ratio < b - a) ctx.fillText(band.label, a + 4 * ratio, bbox.top + 3 * ratio);
+            ctx.restore();
+          }
+        }],
         setCursor: [(self) => {
           const i = self.cursor.left! >= 0 ? (self.cursor.idx ?? null) : null;
           setIndex(i);
@@ -132,6 +153,8 @@ export function Chart(props: Props) {
       u.setScale('x', { min: from, max: to });
     });
   }, [data, from, to, origin]);
+
+  useEffect(() => plot.current?.redraw(false), [props.bands]);
 
   const moveCursor = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

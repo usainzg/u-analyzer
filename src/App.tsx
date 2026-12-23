@@ -13,7 +13,9 @@ import { day } from './lib/format';
 import { MAX_TRACKS, type Theme } from './lib/palette';
 import { parseFile } from './lib/parseFile';
 import { isFootSport } from './lib/recording';
-import { sampleFiles } from './lib/sample';
+import type { Route } from './lib/route';
+import { sampleFiles, sampleRoute, sampleSections } from './lib/sample';
+import type { Section } from './lib/sections';
 import { loadSensorNames, saveSensorNames } from './lib/sensors';
 import { timeBounds } from './lib/series';
 import { suggestOffset, type OffsetSuggestion } from './lib/suggestOffset';
@@ -59,6 +61,8 @@ export function App() {
   const [matches, setMatches] = useState<Record<string, OffsetSuggestion | null>>({});
   const [workoutId, setWorkoutId] = useState('');
   const [workoutName, setWorkoutName] = useState('');
+  const [route, setRoute] = useState<Route | null>(null);
+  const [sections, setSections] = useState<Section[]>([]);
   const [isSample, setIsSample] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'failed'>('saved');
   const [library, setLibrary] = useState<WorkoutSummary[]>([]);
@@ -75,6 +79,8 @@ export function App() {
     setWorkoutId(w.id);
     setWorkoutName(w.name);
     setSmoothing(w.smoothing);
+    setRoute(w.route ?? null);
+    setSections(w.sections ?? []);
     setIsSample(false);
     setZoom(null);
     setPace(null);
@@ -90,12 +96,12 @@ export function App() {
     if (!stored.length || isSample) return;
     setSaveState('saving');
     try {
-      await saveWorkout(toWorkout(workoutId, workoutName, smoothing, stored));
+      await saveWorkout(toWorkout(workoutId, workoutName, smoothing, stored, route, sections));
       setSaveState('saved');
     } catch {
       setSaveState('failed');
     }
-  }, [stored, isSample, workoutId, workoutName, smoothing]);
+  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections]);
   useEffect(() => {
     const timer = setTimeout(() => void persist(), 400);
     return () => clearTimeout(timer);
@@ -141,6 +147,8 @@ export function App() {
       setWorkoutId(crypto.randomUUID());
       setWorkoutName(sample ? 'Simulated ride' : `${label[0].toUpperCase()}${label.slice(1)}, ${day(added[0].time[0])}`);
       setIsSample(sample);
+      setRoute(sample ? sampleRoute() : null);
+      setSections(sample ? sampleSections() : []);
       setSmoothing(0);
       setPace(null);
       setTab('overlay');
@@ -246,7 +254,7 @@ export function App() {
   const exportCsv = () =>
     download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
   const exportWorkout = async () => {
-    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored));
+    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, route, sections));
     download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.plumbline`);
   };
 
@@ -343,7 +351,8 @@ export function App() {
             {tab === 'accuracy' ? (
               <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
             ) : tab === 'gps' && located.length > 0 ? (
-              <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')} />
+              <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')}
+                route={route} onRoute={setRoute} sections={sections} onSections={setSections} />
             ) : (
               <div className={located.length ? 'overlay with-map' : 'overlay'}>
                 {located.length > 0 && (

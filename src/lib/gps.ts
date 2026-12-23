@@ -2,14 +2,15 @@ import { missing, type Span } from './analysis';
 import { gapLimit } from './series';
 import type { Track, Values } from './types';
 
+export type LatLon = [lat: number, lon: number];
 type Point = [x: number, y: number];
 const RADIUS = 6371008.8;
 const RAD = Math.PI / 180;
 
 /** Flat map in metres around a point. Accurate for the short distances compared here. */
-function projector([lat0, lon0]: [number, number]) {
+export function projector([lat0, lon0]: LatLon) {
   const k = Math.cos(lat0 * RAD);
-  return ([lat, lon]: [number, number]): Point => [
+  return ([lat, lon]: LatLon): Point => [
     (((lon - lon0 + 540) % 360) - 180) * RAD * RADIUS * k,
     (lat - lat0) * RAD * RADIUS,
   ];
@@ -55,51 +56,62 @@ export function deviation(reference: Track, track: Track): Values {
   });
 }
 
-/** Length of the recorded track in metres, straight across any gaps. */
-export function pathLength(track: Track, [from, to]: Span): number {
-  let total = 0, last: [number, number] | null = null;
-  track.positions.forEach((p, i) => {
-    const t = track.time[i] + track.offset;
-    if (!p || t < from || t > to) return;
-    if (last) total += Math.hypot(...projector(last)(p));
-    last = p;
-  });
+/** Length of a path in metres. */
+export function pathLengthOf(points: LatLon[]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += Math.hypot(...projector(points[i - 1])(points[i]));
   return total;
 }
 
-export interface GpsStats {
+const isInside = (t: number, spans: Span[]) => spans.some(([from, to]) => t >= from && t <= to);
+
+/** Length of the recorded track in metres, straight across any gaps. */
+export const pathLength = (track: Track, span: Span) =>
+  pathLengthOf(track.positions.filter((p, i): p is LatLon => p !== null && isInside(track.time[i] + track.offset, [span])));
+
+export interface ErrorSummary {
   count: number;
   median: number;
   p95: number;
   worst: number;
   /** Share of fixes within five metres, 0 to 1. */
   withinFive: number;
-  length: number;
-  /** Track length against the reference over the time both have GPS, in percent. */
-  lengthPercent: number | null;
-  missing: { count: number; seconds: number };
 }
 
 export const MIN_FIXES = 30;
 
-export function gpsStats(reference: Track, track: Track, values: Values, [from, to]: Span): GpsStats | null {
-  const inside = values.filter((v, i): v is number => {
-    const t = track.time[i] + track.offset;
-    return v !== null && t >= from && t <= to;
-  }).sort((a, b) => a - b);
+export function summarise(track: Track, values: Values, spans: Span[]): ErrorSummary | null {
+  const inside = values.filter((v, i): v is number => v !== null && isInside(track.time[i] + track.offset, spans)).sort((a, b) => a - b);
   if (inside.length < MIN_FIXES) return null;
   const at = (q: number) => inside[Math.min(inside.length - 1, Math.floor(q * inside.length))];
-  const ends = (t: Track) => {
-    const moments = t.time.filter((s, i) => t.positions[i] && s + t.offset >= from && s + t.offset <= to);
-    return [moments[0] + t.offset, moments[moments.length - 1] + t.offset];
-  };
-  const [a0, a1] = ends(reference), [b0, b1] = ends(track);
-  const shared: Span = [Math.max(a0, b0), Math.min(a1, b1)];
-  const expected = pathLength(reference, shared), length = pathLength(track, shared);
   return {
     count: inside.length, median: at(0.5), p95: at(0.95), worst: inside[inside.length - 1],
     withinFive: inside.filter((v) => v <= 5).length / inside.length,
-    length, lengthPercent: expected > 100 ? (length / expected - 1) * 100 : null,
+  };
+}
+
+export interface GpsStats extends ErrorSummary {
+  length: number;
+  /** Track length against the reference device over the time both have GPS, in percent. */
+  lengthPercent: number | null;
+  missing: { count: number; seconds: number };
+}
+
+/** Pass no reference track when judging against a route: it has no times, so lengths cannot be paired. */
+export function gpsStats(reference: Track | null, track: Track, values: Values, [from, to]: Span): GpsStats | null {
+  const errors = summarise(track, values, [[from, to]]);
+  if (!errors) return null;
+  const ends = (t: Track): Span | null => {
+    const moments = t.time.map((s) => s + t.offset).filter((s, i) => t.positions[i] && s >= from && s <= to);
+    return moments.length ? [moments[0], moments[moments.length - 1]] : null;
+  };
+  const a = reference && ends(reference), b = ends(track)!;
+  const shared: Span = a ? [Math.max(a[0], b[0]), Math.min(a[1], b[1])] : b;
+  const length = pathLength(track, shared);
+  const expected = reference ? pathLength(reference, shared) : 0;
+  return {
+    ...errors, length,
+    lengthPercent: expected > 100 ? (length / expected - 1) * 100 : null,
     missing: missing(track, (i) => track.positions[i] !== null, [from, to]),
   };
 }
