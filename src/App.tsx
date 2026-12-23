@@ -3,12 +3,11 @@ import { Accuracy } from './components/Accuracy';
 import { Battery } from './components/Battery';
 import { ChannelChart, type View } from './components/ChannelChart';
 import type { Range } from './components/Chart';
-import { DayToDay, dayGroups } from './components/DayToDay';
 import { Elevation } from './components/Elevation';
 import { GpsAccuracy } from './components/GpsAccuracy';
 import { HeartRate } from './components/HeartRate';
+import { Insights } from './components/Insights';
 import { Library } from './components/Library';
-import { Scoreboard } from './components/Scoreboard';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
 import { withLegs } from './lib/analysis';
@@ -386,10 +385,7 @@ export function App() {
             unsaved={unsaved} onBackUp={() => void backUpAll()} />}
           {measuring > 0 && <p className="muted" role="status">Updating results: {measuring} {measuring === 1 ? 'workout' : 'workouts'} to go…</p>}
           {library.some((w) => w.scores.length) && (
-            <div className="insights">
-              <Scoreboard workouts={scoredLibrary} weights={weights} onWeights={changeWeights} />
-              {dayGroups(library).length > 0 && <DayToDay workouts={library} theme={theme} />}
-            </div>
+            <Insights workouts={scoredLibrary} weights={weights} onWeights={changeWeights} theme={theme} />
           )}
         </main>
       ) : (

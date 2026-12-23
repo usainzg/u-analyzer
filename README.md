@@ -29,6 +29,12 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 - `src/lib/sections.ts`: stretches marked by surroundings, and scores for each
 - `src/lib/laps.ts`: finds repeated laps and how closely a device repeats itself
 - `src/lib/scoreboard.ts`, `consistency.ts`: devices across workouts, and one device on the same route across days
+- `src/lib/results.ts`: everything measured about each device in one workout, saved with it
+- `src/lib/elevation.ts`, `heart.ts`, `battery.ts`, `routeResult.ts`: the measurements behind those results
+- `src/lib/measures.ts`: the list of measures compared across workouts, and their averages
+- `src/lib/gpsScore.ts`: the GPS score, its limits and weights
+- `src/lib/duel.ts`: head-to-head comparisons, history and software versions
+- `src/lib/backup.ts`: one file with every workout
 - `src/lib/lag.ts`: response delay, and telling a slow sensor from a wrong clock
 - `src/lib/geo.ts`: GPS paths and positions
 - `src/components/`: charts, device panel and summary table

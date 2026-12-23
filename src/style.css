@@ -65,6 +65,13 @@ td small { display: block; font-weight: 400; }
 .weights small { display: inline-block; min-width: 4ch; }
 .weights thead small { display: block; }
 .note .link { padding: 0; font-size: 13px; }
+.insights h3 { margin: 18px 0 4px; font-size: 15px; }
+.insights th .link { padding: 0; font-weight: 500; text-align: left; }
+.duel td { vertical-align: top; }
+.duel .result { white-space: normal; min-width: 190px; }
+.duel .group th { padding-top: 16px; font-weight: 600; border: 0; }
+.trend polyline { fill: none; stroke: var(--accent); stroke-width: 2; }
+.trend .change { stroke: var(--muted); stroke-dasharray: 4 4; }
 .scatter { margin: 16px 0 0; font-size: 14px; }
 .scatter svg { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 6px; }
 .scatter text { font-size: 12px; fill: var(--muted); }

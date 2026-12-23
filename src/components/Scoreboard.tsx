@@ -10,7 +10,7 @@ import { WeightEditor } from './ScoreCard';
 
 const FEW = 3;
 
-export function Scoreboard({ workouts, weights, onWeights }: { workouts: WorkoutSummary[]; weights: Weights; onWeights: (w: Weights) => void }) {
+export function Scoreboard({ workouts, weights, onWeights, onDevice }: { onDevice: (model: string) => void; workouts: WorkoutSummary[]; weights: Weights; onWeights: (w: Weights) => void }) {
   const [wantedGroup, setGroup] = useState<Group>('gps');
   const all = useMemo(() => workouts.map((w) => w.scores), [workouts]);
   const groups = (Object.keys(GROUPS) as Group[]).filter((g) => averages(all, MEASURES.filter((m) => m.group === g), false).length);
@@ -27,7 +27,7 @@ export function Scoreboard({ workouts, weights, onWeights }: { workouts: Workout
     return place === 'all' ? all.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : all;
   }, [scored, place, scores]);
 
-  if (!group) return null;
+  if (!group) return <section className="card"><h2>Device scoreboard</h2><p className="note">Nothing to compare yet. In a workout, add a known route, choose a heart rate reference, or type battery levels.</p></section>;
   const chooser = (
     <label>Compare
       <select value={group} onChange={(e) => setGroup(e.target.value as Group)}>
@@ -39,7 +39,7 @@ export function Scoreboard({ workouts, weights, onWeights }: { workouts: Workout
     <section className="card scoreboard">
       <header><h2>Device scoreboard</h2></header>
       <div className="pickers">{chooser}</div>
-      <Averages workouts={all} group={group} />
+      <Averages workouts={all} group={group} onDevice={onDevice} />
     </section>
   );
 
@@ -73,7 +73,7 @@ export function Scoreboard({ workouts, weights, onWeights }: { workouts: Workout
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <th scope="row">{r.model}</th>
+                <th scope="row"><button className="link" onClick={() => onDevice(r.model)}>{r.model}</button></th>
                 <td>{r.mode || '–'}</td>
                 {place === 'all' && <td>{r.score === null ? '–' : <strong className="score">{Math.round(r.score)}</strong>}{partial.has(r.key) && <small className="muted">some parts missing</small>}</td>}
                 <td>{r.median.toFixed(1)}</td>

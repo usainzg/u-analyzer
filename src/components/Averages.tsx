@@ -10,7 +10,7 @@ const NOTES: Record<Exclude<Group, 'gps'>, string> = {
 };
 
 /** Averages for everything except GPS, which has its own table. */
-export function Averages({ workouts, group }: { workouts: DeviceResult[][]; group: Exclude<Group, 'gps'> }) {
+export function Averages({ workouts, group, onDevice }: { workouts: DeviceResult[][]; group: Exclude<Group, 'gps'>; onDevice: (model: string) => void }) {
   const measures = useMemo(() => MEASURES.filter((m) => m.group === group), [group]);
   const withMode = group === 'battery';
   const rows = useMemo(() => averages(workouts, measures, withMode), [workouts, measures, withMode]);
@@ -32,7 +32,7 @@ export function Averages({ workouts, group }: { workouts: DeviceResult[][]; grou
               const count = Math.max(...Object.values(r.values).map((v) => v!.workouts));
               return (
                 <tr key={r.key}>
-                  <th scope="row">{r.model}</th>
+                  <th scope="row"><button className="link" onClick={() => onDevice(r.model)}>{r.model}</button></th>
                   {withMode && <td>{r.mode || '–'}</td>}
                   {measures.map((m) => <td key={m.key}>{show(m, r.values[m.key]?.value ?? null)}</td>)}
                   {group === 'battery' && <td>{Math.round(100 / r.values.battery!.value)}</td>}
