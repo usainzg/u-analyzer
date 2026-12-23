@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Workout } from '../lib/duel';
 import { download, safeFileName } from '../lib/exporting';
-import { buildReview, companions, reviewable } from '../lib/review';
-
-const KEY = 'u-analyzer.conclusions';
-const load = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { return {}; } };
+import { loadConclusions, MAX_CONCLUSION, saveConclusions } from '../lib/conclusions';
+import { buildReview, chartable, companions, nameOf, reviewable, stillToTest } from '../lib/review';
 
 /** One page about a device over every saved workout, to publish or send. */
 export function Review({ workouts }: { workouts: Workout[] }) {
@@ -15,15 +13,20 @@ export function Review({ workouts }: { workouts: Workout[] }) {
   // The two it was worn with most, until chosen by hand.
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const others = useMemo(() => rivals.filter((r, i) => picked[model]?.includes(r) ?? i < 2), [rivals, picked, model]);
-  const [conclusions, setConclusions] = useState(load);
+  const [conclusions, setConclusions] = useState(loadConclusions);
   const conclusion = conclusions[model] ?? '';
   const [typed, setTitle] = useState<string | null>(null);
   const title = typed?.trim() || `${model} review`;
-  const page = useMemo(() => buildReview(workouts, { title, model, others, conclusion }), [workouts, title, model, others, conclusion]);
+  const charts = useMemo(() => chartable(workouts, [model, ...others]), [workouts, model, others]);
+  // Typical error says most about a GPS device; anything measured will do without it.
+  const [chartWanted, setChart] = useState('error');
+  const chart = chartWanted === '' || charts.some((m) => m.key === chartWanted) ? chartWanted : charts[0]?.key ?? '';
+  const page = useMemo(() => buildReview(workouts, { title, model, others, conclusion, chart }), [workouts, title, model, others, conclusion, chart]);
+  const missing = useMemo(() => stillToTest(workouts, model, others), [workouts, model, others]);
   const write = (text: string) => {
     const next = { ...conclusions, [model]: text };
     setConclusions(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* Still in the page being written. */ }
+    saveConclusions(next);
   };
   return (
     <section className="card review">
@@ -33,6 +36,11 @@ export function Review({ workouts }: { workouts: Workout[] }) {
           <select value={model} onChange={(e) => setModel(e.target.value)}>{models.map((m) => <option key={m}>{m}</option>)}</select>
         </label>
         <label>Title <input className="title" maxLength={120} value={typed ?? ''} placeholder={`${model} review`} onChange={(e) => setTitle(e.target.value)} /></label>
+        {charts.length > 0 && (
+          <label>Chart
+            <select value={chart} onChange={(e) => setChart(e.target.value)}>{charts.map((m) => <option key={m.key} value={m.key}>{nameOf(m)}</option>)}<option value="">None</option></select>
+          </label>
+        )}
       </div>
       {rivals.length > 0 && (
         <div className="pickers" role="group" aria-label="Compare with">
@@ -42,11 +50,18 @@ export function Review({ workouts }: { workouts: Workout[] }) {
           ))}
         </div>
       )}
-      <textarea aria-label="Your conclusion" rows={3} maxLength={4000} placeholder="Your conclusion, in your own words (optional). It goes at the top of the page." value={conclusion} onChange={(e) => write(e.target.value)} />
+      <textarea aria-label="Your conclusion" rows={3} maxLength={MAX_CONCLUSION} placeholder="Your conclusion, in your own words (optional). It goes at the top of the page." value={conclusion} onChange={(e) => write(e.target.value)} />
+      {missing.length > 0 && (
+        <details className="missing">
+          <summary>Still to test: {missing.length} {missing.length === 1 ? 'suggestion' : 'suggestions'}</summary>
+          <ul>{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+          <p className="muted">Only you see this list; it is not on the page.</p>
+        </details>
+      )}
       <iframe title="Preview of the review" sandbox="" srcDoc={page} />
       <div className="actions">
         <button className="primary" onClick={() => download(new Blob([page], { type: 'text/html' }), `${safeFileName(title)}.html`)}>Save the review</button>
-        <span className="muted">This is exactly what others will see. It leaves out maps, dates, and the names of workouts and routes. Your conclusion stays in this browser and is not in backups.</span>
+        <span className="muted">This is exactly what others will see. It leaves out maps, dates, and the names of workouts and routes. Your conclusion is saved in this browser and in full backups.</span>
       </div>
     </section>
   );

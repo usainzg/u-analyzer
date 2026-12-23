@@ -18,6 +18,7 @@ import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
 import { withLegs } from './lib/analysis';
 import { isBackup, loadBackedUp, packAll, restoreAll, saveBackedUp } from './lib/backup';
+import { addConclusions, loadConclusions } from './lib/conclusions';
 import { routeKey } from './lib/consistency';
 import { NO_NOTES } from './lib/conditions';
 import { download, safeFileName, toCsv } from './lib/exporting';
@@ -95,6 +96,8 @@ export function App() {
   const knownMarks = useMemo(() => cleanMarksOf(library.flatMap((w) => w.scores)), [library]);
   const [sensorNames, setSensorNames] = useState(loadSensorNames);
   const picker = useRef<HTMLInputElement>(null);
+  // Counts restored backups, so the results start again from what those brought.
+  const [restores, setRestores] = useState(0);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
@@ -187,6 +190,8 @@ export function App() {
   const restore = useCallback(async (file: File) => {
     const found = await restoreAll(file);
     addPlaces(found.places);
+    addConclusions(found.conclusions);
+    setRestores((n) => n + 1);
     setSensorNames((mine) => { const next = { ...found.names, ...mine }; saveSensorNames(next); return next; });
     setBackedUp((all) => { const next = { ...all, ...found.saved }; saveBackedUp(next); return next; });
     await refreshLibrary();
@@ -360,7 +365,7 @@ export function App() {
   const backUpAll = async () => {
     setBusy(true);
     try {
-      const { file, saved } = await packAll(library.map((w) => w.id), sensorNames, undefined, places);
+      const { file, saved } = await packAll(library.map((w) => w.id), sensorNames, undefined, places, loadConclusions());
       download(file, `u-analyzer backup ${new Date().toISOString().slice(0, 10)}.u-analyzer`);
       setBackedUp(saved);
       saveBackedUp(saved);
@@ -421,7 +426,7 @@ export function App() {
             unsaved={unsaved} onBackUp={() => void backUpAll()} />}
           {measuring > 0 && <p className="muted" role="status">Updating results: {measuring} {measuring === 1 ? 'workout' : 'workouts'} to go…</p>}
           {library.some((w) => w.scores.length) && (
-            <Insights workouts={scoredLibrary} weights={weights} onWeights={changeWeights} theme={theme} />
+            <Insights key={restores} workouts={scoredLibrary} weights={weights} onWeights={changeWeights} theme={theme} />
           )}
         </main>
       ) : (

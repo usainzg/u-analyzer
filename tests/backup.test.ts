@@ -20,6 +20,12 @@ describe('full backup', () => {
     const { file } = await packAll([], {}, async () => undefined, places);
     expect((await restoreAll(file, async () => undefined, async () => undefined)).places).toEqual(places);
   });
+  it('carries conclusions, and drops anything that is not text', async () => {
+    const { file } = await packAll([], {}, async () => undefined, [], { 'Watch ñ': 'Good.\nReally.', bad: 5 as never, empty: ' ' });
+    expect((await restoreAll(file, async () => undefined, async () => undefined)).conclusions).toEqual({ 'Watch ñ': 'Good.\nReally.' });
+    const older = new Blob(['{"format":"u-analyzer-backup","version":1}\n']);
+    expect((await restoreAll(older, async () => undefined, async () => undefined)).conclusions).toEqual({});
+  });
   it('restores everything elsewhere, with names', async () => {
     const from = store(workout(1, 1000), workout(2, 2000)), to = store();
     const { file, saved } = await packAll([...from.all.keys()], { s: 'Strap' }, from.load);

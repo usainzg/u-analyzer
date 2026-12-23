@@ -47,6 +47,7 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 - `src/lib/conditions.ts`: where devices were worn, the checklist, and how even a comparison is
 - `src/lib/basemaps.ts`: map backgrounds
 - `src/lib/backup.ts`: one file with every workout
+- `src/lib/conclusions.ts`: what the reviewer wrote about each device
 - `src/lib/lag.ts`: response delay, and telling a slow sensor from a wrong clock
 - `src/lib/apart.ts`: recordings from different days, and lining up their starts
 - `src/lib/copyTable.ts`: results tables copied into articles and spreadsheets
