@@ -1,6 +1,6 @@
 import type { Span } from './analysis';
 import { hasGps } from './gps';
-import { routeDeviation, type Route } from './route';
+import { follow, type Route } from './route';
 import { KINDS, score, type Section, type Surroundings } from './sections';
 import type { Track } from './types';
 
@@ -25,7 +25,7 @@ export function scoreWorkout(tracks: Track[], route: Route | null, sections: Sec
   if (!route) return [];
   return tracks.flatMap((track, file) => {
     if (!hasGps(track)) return [];
-    const values = routeDeviation(route, track);
+    const values = follow(route, track).map((m) => m && m.distance);
     const places: Score['places'] = {};
     const add = (place: Place, spans: Span[]) => {
       const { errors, lost } = score(track, values, spans);

@@ -58,6 +58,13 @@ td small { display: block; font-weight: 400; }
 .starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; }
 .warning { background: var(--note); border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
 .level { width: 74px; text-align: right; padding: 3px 6px !important; }
+.score { font-size: 17px; }
+.weights { max-width: 860px; }
+.weights th:nth-child(2) { text-align: left; }
+.weights td:nth-child(2) { text-align: left; white-space: normal; }
+.weights small { display: inline-block; min-width: 4ch; }
+.weights thead small { display: block; }
+.note .link { padding: 0; font-size: 13px; }
 .scatter { margin: 16px 0 0; font-size: 14px; }
 .scatter svg { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 6px; }
 .scatter text { font-size: 12px; fill: var(--muted); }
@@ -136,7 +143,7 @@ th:first-child { text-align: left; font-weight: 500; }
 
 .tabs button { flex: none; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 14px; color: var(--muted); font-weight: 600; }
 .tabs button[aria-current] { color: var(--ink); border-color: var(--accent); }
-@media (min-width: 1500px) {
+@media (min-width: 1600px) {
   .with-map { grid-template-columns: minmax(0, 1fr) 420px; }
   .with-map .map { order: 2; position: sticky; top: 70px; }
   .with-map .map-view { height: 60vh; }

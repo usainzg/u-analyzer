@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
-import { averages, GROUPS, MEASURES, type Group } from '../lib/measures';
+import type { Weights } from '../lib/gpsScore';
+import { averages, deviceKey, GROUPS, MEASURES, type Group } from '../lib/measures';
 import { signedValue } from '../lib/format';
 import { standings, type Place } from '../lib/scoreboard';
 import { KINDS, SURROUNDINGS } from '../lib/sections';
 import type { WorkoutSummary } from '../lib/workouts';
 import { Averages } from './Averages';
+import { WeightEditor } from './ScoreCard';
 
 const FEW = 3;
 
-export function Scoreboard({ workouts }: { workouts: WorkoutSummary[] }) {
+export function Scoreboard({ workouts, weights, onWeights }: { workouts: WorkoutSummary[]; weights: Weights; onWeights: (w: Weights) => void }) {
   const [wantedGroup, setGroup] = useState<Group>('gps');
   const all = useMemo(() => workouts.map((w) => w.scores), [workouts]);
   const groups = (Object.keys(GROUPS) as Group[]).filter((g) => averages(all, MEASURES.filter((m) => m.group === g), false).length);
@@ -17,7 +19,13 @@ export function Scoreboard({ workouts }: { workouts: WorkoutSummary[] }) {
   const scored = useMemo(() => all.filter((w) => w.some((s) => s.places.all)), [all]);
   const places = KINDS.filter((k) => scored.some((s) => s.some((x) => x.places[k])));
   const place = wanted === 'all' || places.includes(wanted) ? wanted : 'all';
-  const rows = useMemo(() => standings(scored, place), [scored, place]);
+  const scores = useMemo(() => new Map(averages(scored, MEASURES.filter((m) => m.key === 'score'), true).map((r) => [r.key, r.values.score!.value])), [scored]);
+  const partial = useMemo(() => new Set(scored.flat().filter((r) => r.gps?.missing.length).map((r) => deviceKey(r))), [scored]);
+  const rows = useMemo(() => {
+    const all = standings(scored, place).map((r) => ({ ...r, key: deviceKey(r), score: scores.get(deviceKey(r)) ?? null }));
+    // The score covers whole workouts, so it orders the table only when nothing is filtered.
+    return place === 'all' ? all.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : all;
+  }, [scored, place, scores]);
 
   if (!group) return null;
   const chooser = (
@@ -53,6 +61,7 @@ export function Scoreboard({ workouts }: { workouts: WorkoutSummary[] }) {
             <tr>
               <th scope="col">Device</th>
               <th scope="col">GPS mode</th>
+              {place === 'all' && <th scope="col">GPS score<small>average, of 100</small></th>}
               <th scope="col">Typical error<small>average, m</small></th>
               <th scope="col">Best to worst<small>workouts, m</small></th>
               <th scope="col">95% within<small>average, m</small></th>
@@ -63,10 +72,11 @@ export function Scoreboard({ workouts }: { workouts: WorkoutSummary[] }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={`${r.model}|${r.mode}`}>
+              <tr key={r.key}>
                 <th scope="row">{r.model}</th>
                 <td>{r.mode || '–'}</td>
-                <td><strong>{r.median.toFixed(1)}</strong></td>
+                {place === 'all' && <td>{r.score === null ? '–' : <strong className="score">{Math.round(r.score)}</strong>}{partial.has(r.key) && <small className="muted">some parts missing</small>}</td>}
+                <td>{r.median.toFixed(1)}</td>
                 <td>{r.workouts > 1 ? `${r.best.toFixed(1)} to ${r.worst.toFixed(1)}` : '–'}</td>
                 <td>{r.p95.toFixed(1)}</td>
                 <td>{r.againstOthers === null ? '–' : signedValue(r.againstOthers, 1)}</td>
@@ -79,8 +89,9 @@ export function Scoreboard({ workouts }: { workouts: WorkoutSummary[] }) {
       </div>
       <p className="muted note">
         Every workout counts the same. Devices tested on different routes are not directly comparable, so trust "against others" most: it
-        compares only devices worn on the same workout, and negative is better.
+        compares typical error only between devices worn on the same workout, and negative is better.
       </p>
+      <WeightEditor weights={weights} onWeights={onWeights} />
     </section>
   );
 }

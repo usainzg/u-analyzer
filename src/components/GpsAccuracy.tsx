@@ -1,15 +1,19 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { clock, duration, signedValue } from '../lib/format';
 import { deviation, gpsStats, worstSpots, MIN_FIXES, type LatLon } from '../lib/gps';
-import { findLaps } from '../lib/laps';
+import { gpsScore, otherDays, type Weights } from '../lib/gpsScore';
 import { gpsLag } from '../lib/lag';
-import { routeDeviation, OFF_ROUTE, type Route } from '../lib/route';
+import { measureGps } from '../lib/results';
+import { dayVariation, lapsOf } from '../lib/routeResult';
+import { follow, OFF_ROUTE, type Route } from '../lib/route';
 import { SURROUNDINGS, type Section } from '../lib/sections';
 import { alignedData } from '../lib/series';
 import type { Track, Values } from '../lib/types';
+import type { WorkoutSummary } from '../lib/workouts';
 import type { View } from './ChannelChart';
 import { Chart, type Range } from './Chart';
 import { LapsCard } from './LapsCard';
+import { ScoreCard } from './ScoreCard';
 import { RouteTools } from './RouteTools';
 import { Surroundings } from './Surroundings';
 import { Swatch } from './Swatch';
@@ -30,9 +34,13 @@ interface Props {
   lapLine: LatLon | null;
   onLapLine: (line: LatLon | null) => void;
   savedRoutes: Route[];
+  workoutId: string;
+  library: WorkoutSummary[];
+  weights: Weights;
+  onWeights: (w: Weights) => void;
 }
 
-export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, onRoute, sections, onSections, lapLine, onLapLine, savedRoutes }: Props) {
+export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, onRoute, sections, onSections, lapLine, onLapLine, savedRoutes, workoutId, library, weights, onWeights }: Props) {
   const [referenceId, setReferenceId] = useState(ROUTE);
   const [draft, setDraft] = useState<LatLon[] | null>(null);
   const [placingLap, setPlacingLap] = useState(false);
@@ -46,7 +54,9 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
   const others = useMemo(() => tracks.filter((t) => t !== reference), [tracks, reference]);
   const [from, to] = view.range;
 
-  const errors = useMemo(() => new Map<Track, Values>(others.map((t) => [t, points ? routeDeviation({ name: '', points }, t) : deviation(reference!, t)])), [others, reference, points]);
+  const errors = useMemo(() => new Map<Track, Values>(others.map((t) => [t, known ? follow(known, t).map((m) => m && m.distance) : deviation(reference!, t)])),
+    // Renaming the route changes nothing about the errors.
+    [others, reference, points]);
   const lags = useMemo(() => new Map(others.map((t) => [t, reference && gpsLag(t, reference)])), [others, reference]);
   const data = useMemo(() => alignedData(others, (t) => errors.get(t)!, view.smoothing), [others, errors, view.smoothing]);
   const rows = useMemo(
@@ -60,7 +70,12 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
   const at = (t: number) => (view.elapsed ? duration(t - view.origin) : clock(t));
 
   // One device times the laps for everyone, so all are judged on the same physical laps.
-  const found = useMemo(() => findLaps(reference ?? tracks[0], lapLine), [reference, tracks, lapLine]);
+  const found = useMemo(() => lapsOf(reference ?? tracks[0], lapLine), [reference, tracks, lapLine]);
+  const measured = useMemo(() => (known ? measureGps(tracks, { route: known, sections, lapLine }) : []), [tracks, known, sections, lapLine]);
+  const scoreRows = useMemo(() => measured.map((r) => {
+    const others = r.route ? otherDays(library, workoutId, known!, r) : [];
+    return { track: tracks[r.file], claimed: r.claimed, score: gpsScore(r, weights, others.length ? dayVariation(r.route!.profile, others) : null) };
+  }), [measured, tracks, known, library, workoutId, weights]);
   const bands = useMemo(() => sections.map((x) => ({ from: x.from, to: x.to, label: SURROUNDINGS[x.kind] })), [sections]);
   const comparable = others.length > 0;
 
@@ -78,6 +93,7 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
         {!comparable && <section className="card"><p>Add a second recording with GPS, or a known route, to measure accuracy.</p></section>}
         <LapsCard tracks={tracks} errors={errors} found={found} view={view} chosenLine={lapLine !== null}
           placing={placingLap} onPlacing={(on) => { setPlacingLap(on); if (on) setDraft(null); }} onAutomatic={() => onLapLine(null)} />
+        {known && <ScoreCard rows={scoreRows} weights={weights} onWeights={onWeights} theme={view.theme} />}
         {comparable && <>
         <section className="card">
           <header><h2>{known ? 'Distance from the known route' : 'Distance from the reference track'} <small>{zoomed ? 'selected section' : 'whole workout'}, unsmoothed</small></h2></header>

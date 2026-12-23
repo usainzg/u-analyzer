@@ -2,19 +2,25 @@ import { batteryResult, type BatteryResult } from './battery';
 import { elevationResult, revisits, sharedSpan, type ElevationResult } from './elevation';
 import { hasGps, type LatLon } from './gps';
 import { heartReference, heartResult, heartSensor, type HeartResult } from './heart';
+import type { GpsScore } from './gpsScore';
+import { remember } from './remember';
 import type { Route } from './route';
+import { lapsOf, routeResult, type RouteResult } from './routeResult';
 import { modelOf, scoreWorkout, type Score } from './scoreboard';
 import type { Section } from './sections';
 import type { Track } from './types';
 
 /** Raise this whenever a calculation changes: saved workouts are then worked out again. */
-export const RESULTS_VERSION = 1;
+export const RESULTS_VERSION = 2;
 
 /** Everything measured about one device in one workout. A part is null when it could not be measured. */
 export interface DeviceResult extends Score {
   firmware: string | null;
   /** Typical accuracy the device itself claims, in metres. */
   claimed: number | null;
+  route: RouteResult | null;
+  /** Added when shown, because it depends on the chosen weights and on other workouts. */
+  gps?: GpsScore | null;
   elevation: ElevationResult | null;
   heart: HeartResult | null;
   battery: BatteryResult | null;
@@ -22,19 +28,21 @@ export interface DeviceResult extends Score {
 
 export interface Setup { route: Route | null; sections: Section[]; lapLine: LatLon | null; heartSlot: number | null }
 
-/** Typing a name must not repeat slow work, so results are kept until something they depend on changes. */
-const kept = new WeakMap<object, Map<string, { on: unknown[]; value: unknown }>>();
-export function remember<T>(owner: object, name: string, on: unknown[], work: () => T): T {
-  let mine = kept.get(owner);
-  if (!mine) kept.set(owner, mine = new Map());
-  const old = mine.get(name);
-  if (old && old.on.length === on.length && old.on.every((v, i) => v === on[i])) return old.value as T;
-  const value = work();
-  mine.set(name, { on, value });
-  return value;
-}
-
 const middle = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : null);
+
+type GpsResult = Pick<DeviceResult, 'file' | 'model' | 'mode' | 'places' | 'route' | 'claimed'>;
+
+export function measureGps(tracks: Track[], { route, sections, lapLine }: Pick<Setup, 'route' | 'sections' | 'lapLine'>): GpsResult[] {
+  const scores = new Map(scoreWorkout(tracks, route, sections).map((s) => [s.file, s]));
+  // One device times the laps, so all are judged on the same ones.
+  const timer = tracks.find(hasGps);
+  const laps = route && timer ? lapsOf(timer, lapLine) : null;
+  return tracks.map((track, file) => ({
+    ...(scores.get(file) ?? { file, model: modelOf(track), mode: track.mode.trim(), places: {} }),
+    route: route && scores.has(file) ? routeResult(route, track, laps) : null,
+    claimed: middle((track.accuracy ?? []).filter((v): v is number => v !== null)),
+  }));
+}
 
 export function measureElevation(tracks: Track[], route: Route | null): Map<Track, ElevationResult> {
   const able = tracks.filter((t) => t.channels.elevation);
@@ -63,14 +71,13 @@ export function measureHeart(tracks: Track[], slot: number | null): { reference:
   };
 }
 
-export function measureWorkout(tracks: Track[], { route, sections, heartSlot }: Setup): DeviceResult[] {
-  const scores = new Map(scoreWorkout(tracks, route, sections).map((s) => [s.file, s]));
-  const elevation = measureElevation(tracks, route);
-  const heart = measureHeart(tracks, heartSlot).results;
+export function measureWorkout(tracks: Track[], setup: Setup): DeviceResult[] {
+  const gps = measureGps(tracks, setup);
+  const elevation = measureElevation(tracks, setup.route);
+  const heart = measureHeart(tracks, setup.heartSlot).results;
   return tracks.map((track, file) => ({
-    ...(scores.get(file) ?? { file, model: modelOf(track), mode: track.mode.trim(), places: {} }),
+    ...gps[file],
     firmware: track.firmware ?? null,
-    claimed: middle((track.accuracy ?? []).filter((v): v is number => v !== null)),
     elevation: elevation.get(track) ?? null,
     // A paired strap's result belongs to the strap, not to the device that recorded it.
     heart: heartSensor(track) ? null : heart.get(track) ?? null,

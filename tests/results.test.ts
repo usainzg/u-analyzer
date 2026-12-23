@@ -3,8 +3,10 @@ import { batteryResult } from '../src/lib/battery';
 import { climbing, elevationResult, revisits } from '../src/lib/elevation';
 import { cadenceLock, heartReference, heartResult } from '../src/lib/heart';
 import { averages, MEASURES } from '../src/lib/measures';
+import { DEFAULT_WEIGHTS, gpsScore, withScores } from '../src/lib/gpsScore';
 import { readTrack } from '../src/lib/readTrack';
 import { measureWorkout, type DeviceResult } from '../src/lib/results';
+import { dayVariation, lengthErrors, routeResult } from '../src/lib/routeResult';
 import { followRoute } from '../src/lib/route';
 import { sampleFiles, sampleRoute } from '../src/lib/sample';
 import type { Track } from '../src/lib/types';
@@ -105,11 +107,56 @@ describe('results', () => {
   });
   it('averages per workout, and leaves out what was not measured', () => {
     const r = (model: string, perHour: number | null, mode = ''): DeviceResult => ({
-      file: 0, model, mode, places: {}, firmware: null, claimed: null, elevation: null, heart: null,
+      file: 0, model, mode, places: {}, firmware: null, claimed: null, route: null, elevation: null, heart: null,
       battery: perHour === null ? null : { start: 0, end: 0, hours: 1, perHour, margin: 1, fullHours: 1, typed: true },
     });
     const rows = averages([[r('A', 4), r('a', 6)], [r('A', 9), r('B', null)]], MEASURES.filter((m) => m.group === 'battery'), true);
     expect(rows).toHaveLength(1);
     expect(rows[0].values.battery).toEqual({ value: 7, workouts: 2 });
+  });
+});
+
+describe('GPS score', () => {
+  const place = (median: number, p95: number, lost: number) => ({ all: { median, p95, lost } });
+  const parts = { far: 0, laps: 0.5, length: 0.2, ownDistance: null, profile: [] };
+  it('gives 100 for perfect, 0 for hopeless, and follows the weights', () => {
+    expect(gpsScore({ places: place(1, 3, 0), route: parts }, DEFAULT_WEIGHTS)!.total).toBe(100);
+    expect(gpsScore({ places: place(12, 40, 0.1), route: { ...parts, far: 0.2, laps: 9, length: -8 } }, DEFAULT_WEIGHTS)!.total).toBe(0);
+    // Accuracy 50 of 100, everything else perfect: loses half of its 40%.
+    expect(gpsScore({ places: place(5.5, 3, 0), route: parts }, DEFAULT_WEIGHTS)!.total).toBeCloseTo(80);
+    expect(gpsScore({ places: place(5.5, 3, 0), route: parts }, { accuracy: 1, bad: 0, consistency: 0, signal: 0, distance: 0 })!.total).toBeCloseTo(50);
+  });
+  it('leaves out what it cannot measure instead of guessing', () => {
+    const s = gpsScore({ places: place(5.5, 3, 0), route: { ...parts, laps: null, length: null } }, DEFAULT_WEIGHTS)!;
+    expect(s.missing).toEqual(['consistency', 'distance']);
+    expect(s.total).toBeCloseTo((50 * 40 + 100 * 20 + 100 * 10) / 70);
+    expect(gpsScore({ places: place(1, 1, 0), route: { ...parts, laps: 0 } }, DEFAULT_WEIGHTS, 6)!.variation).toBe(3);
+    expect(gpsScore({ places: {}, route: null }, DEFAULT_WEIGHTS)).toBeNull();
+    expect(gpsScore({ places: place(1, 1, 0), route: parts }, { accuracy: 0, bad: 0, consistency: 0, signal: 0, distance: 0 })).toBeNull();
+  });
+  it('compares days by side of the route, and only the same device and mode', () => {
+    const route = { name: 'r', points: [at(0, 0), at(3000, 0)] };
+    const day = (north: number) => routeResult(route, track(700, { positions: seq(700).map((i) => at(i * 4, north)) }), null)!;
+    // Equal distance from the route, but on opposite sides.
+    expect(dayVariation(day(5).profile, [day(-5).profile])).toBeCloseTo(10, 1);
+    expect(dayVariation(day(5).profile, [day(5).profile, day(40).profile])).toBeCloseTo(0, 1);
+    const result = (north: number, mode: string): DeviceResult => ({ file: 0, model: 'A', mode, places: place(5, 5, 0), firmware: null, claimed: null, route: day(north), elevation: null, heart: null, battery: null });
+    const [a, b, c] = withScores([
+      { id: '1', route, scores: [result(5, 'x')] }, { id: '2', route: { ...route, name: 'renamed' }, scores: [result(-5, 'X')] }, { id: '3', route, scores: [result(5, 'y')] },
+    ], DEFAULT_WEIGHTS);
+    expect(a.scores[0].gps!.variation).toBeCloseTo(10, 1);
+    expect(b.scores[0].gps!.variation).toBeCloseTo(10, 1);
+    expect(c.scores[0].gps!.missing).toEqual(['consistency']);
+  });
+  it('measures length error, unless the device turned back', () => {
+    const route = { name: 'r', points: [at(0, 0), at(3000, 0)] };
+    const run = (f: (i: number) => [number, number], n = 700, extra: Partial<Track> = {}) => {
+      const t = track(n, { positions: seq(n).map(f), ...extra });
+      return lengthErrors(t, followRoute(route, t));
+    };
+    expect(run((i) => at(i * 4, 5)).length).toBeCloseTo(0, 1);
+    expect(run((i) => at(i * 4, i % 2 ? 1 : -1)).length!).toBeGreaterThan(10);
+    expect(run((i) => at(i * 4, 0), 700, { channels: { distance: seq(700).map((i) => i * 0.0042) } }).ownDistance).toBeCloseTo(5, 1);
+    expect(run((i) => at((i < 350 ? i : 700 - i) * 4, 0)).length).toBeNull();
   });
 });

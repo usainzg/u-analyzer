@@ -17,9 +17,12 @@ export interface Measure {
 const percent = (v: number | null | undefined) => (v === null || v === undefined ? null : v * 100);
 
 export const MEASURES: Measure[] = [
+  { key: 'score', group: 'gps', label: 'GPS score', hint: 'out of 100', unit: 'points', digits: 0, higherIsBetter: true, of: (r) => r.gps?.total ?? null },
   { key: 'error', group: 'gps', label: 'Typical error', hint: 'from the route, m', unit: 'm', digits: 1, of: (r) => r.places.all?.median ?? null },
   { key: 'p95', group: 'gps', label: '95% within', hint: 'm', unit: 'm', digits: 1, of: (r) => r.places.all?.p95 ?? null },
   { key: 'lost', group: 'gps', label: 'No signal', hint: 'of the time', unit: '%', digits: 1, of: (r) => percent(r.places.all?.lost) },
+  { key: 'variation', group: 'gps', label: 'Consistency', hint: 'between laps and days, m', unit: 'm', digits: 1, of: (r) => r.gps?.variation ?? null },
+  { key: 'length', group: 'gps', label: 'Distance error', hint: 'track length, %', unit: '%', digits: 1, of: (r) => (r.route?.length == null ? null : Math.abs(r.route.length)) },
   { key: 'drift', group: 'elevation', label: 'Drift', hint: 'same place again, m', unit: 'm', digits: 1, of: (r) => r.elevation?.drift ?? null },
   { key: 'noise', group: 'elevation', label: 'Noise', hint: 'm', unit: 'm', digits: 2, of: (r) => r.elevation?.noise ?? null },
   { key: 'height', group: 'elevation', label: 'Height error', hint: 'from the route, m', unit: 'm', digits: 1, of: (r) => r.elevation?.error ?? null },

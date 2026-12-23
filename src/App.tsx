@@ -22,6 +22,7 @@ import { isFootSport } from './lib/recording';
 import type { LatLon } from './lib/gps';
 import type { Route } from './lib/route';
 import { sampleFiles, sampleRoute, sampleSections } from './lib/sample';
+import { loadWeights, saveWeights, withScores, type Weights } from './lib/gpsScore';
 import { measureWorkout, RESULTS_VERSION } from './lib/results';
 import type { Section } from './lib/sections';
 import { loadSensorNames, saveSensorNames } from './lib/sensors';
@@ -65,13 +66,16 @@ export function App() {
   const [lapLine, setLapLine] = useState<LatLon | null>(null);
   const [heartSlot, setHeartSlot] = useState<number | null>(null);
   const [backedUp, setBackedUp] = useState(loadBackedUp);
+  const changeWeights = (w: Weights) => { setWeights(w); saveWeights(w); };
   const [notice, setNotice] = useState('');
   const [measuring, setMeasuring] = useState(0);
   /** What is already in storage, so merely opening a workout does not count as changing it. */
   const inStorage = useRef('');
   const [isSample, setIsSample] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'failed'>('saved');
+  const [weights, setWeights] = useState(loadWeights);
   const [library, setLibrary] = useState<WorkoutSummary[]>([]);
+  const scoredLibrary = useMemo(() => withScores(library, weights), [library, weights]);
   const [sensorNames, setSensorNames] = useState(loadSensorNames);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -383,7 +387,7 @@ export function App() {
           {measuring > 0 && <p className="muted" role="status">Updating results: {measuring} {measuring === 1 ? 'workout' : 'workouts'} to go…</p>}
           {library.some((w) => w.scores.length) && (
             <div className="insights">
-              <Scoreboard workouts={library} />
+              <Scoreboard workouts={scoredLibrary} weights={weights} onWeights={changeWeights} />
               {dayGroups(library).length > 0 && <DayToDay workouts={library} theme={theme} />}
             </div>
           )}
@@ -450,7 +454,8 @@ export function App() {
             ) : current === 'gps' ? (
               <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')}
                 route={route} onRoute={setRoute} sections={sections} onSections={setSections}
-                lapLine={lapLine} onLapLine={setLapLine} savedRoutes={savedRoutes} />
+                lapLine={lapLine} onLapLine={setLapLine} savedRoutes={savedRoutes}
+                workoutId={workoutId} library={library} weights={weights} onWeights={changeWeights} />
             ) : (
               <div className={located.length ? 'overlay with-map' : 'overlay'}>
                 {located.length > 0 && (

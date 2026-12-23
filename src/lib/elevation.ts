@@ -1,6 +1,6 @@
 import type { Span } from './analysis';
 import { projector, type LatLon } from './gps';
-import { followRoute, type Route } from './route';
+import { follow, type Route } from './route';
 import { gapLimit, smooth } from './series';
 import type { Track, Values } from './types';
 
@@ -84,7 +84,7 @@ export function sharedSpan(tracks: Track[]): Span | null {
 export function routeHeight(route: Route, track: Track): Values {
   const heights = track.channels.elevation;
   if (!route.elevations || !heights) return track.time.map(() => null);
-  return followRoute(route, track).map((m, i) => (m && m.distance <= 50 && m.elevation !== null && heights[i] !== null ? heights[i]! - m.elevation : null));
+  return follow(route, track).map((m, i) => (m && m.distance <= 50 && m.elevation !== null && heights[i] !== null ? heights[i]! - m.elevation : null));
 }
 
 export function elevationResult(track: Track, [from, to]: Span, again: Span[], route: Route | null): ElevationResult | null {

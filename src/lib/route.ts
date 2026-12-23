@@ -1,5 +1,6 @@
 import { isFit, MESSAGE, readFit } from './fit';
 import { pathLengthOf, projector, type LatLon } from './gps';
+import { remember } from './remember';
 import { DEGREES, LAT, LON } from './parseFit';
 import type { Track, Values } from './types';
 
@@ -33,6 +34,9 @@ export const routeLength = (route: Route) => pathLengthOf(route.points);
 
 /** Metres from each fix to the route, or null without a fix or when off the route altogether. */
 export const routeDeviation = (route: Route, track: Track): Values => followRoute(route, track).map((m) => m && m.distance);
+
+/** The same as below, kept for the workout's own route because several results need it. */
+export const follow = (route: Route, track: Track) => remember(track.positions, 'follow', [route.points, route.elevations], () => followRoute(route, track));
 
 /** Where on the route each fix belongs, or null without a fix or when off the route altogether. */
 export function followRoute(route: Route, track: Track): (RouteMatch | null)[] {
