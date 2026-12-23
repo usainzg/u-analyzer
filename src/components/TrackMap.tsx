@@ -56,6 +56,13 @@ interface Props {
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 
+/**
+ * Starting a map takes the browser a while, so one is kept when its tab closes and moved into the next place that
+ * needs it. `look` is the style it was last given.
+ */
+let spare: { map: MapView; box: HTMLDivElement; look: string; size: string } | null = null;
+const lookOf = (base: Base, theme: Theme, own: string) => `${base} ${theme} ${base === 'own' ? own : ''}`;
+
 /** Remembered while moving between tabs. */
 let lastBase: Base = 'none';
 
@@ -80,23 +87,43 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   const drawn = useRef<Record<'paths' | 'route', FeatureCollection>>({ paths: EMPTY, route: EMPTY });
   const [problem, setProblem] = useState('');
   const visible = tracks.filter((t) => !t.hidden.includes('map'));
-  const live = useRef({ visible, range, theme, onPlace, base });
-  live.current = { visible, range, theme, onPlace, base };
+  const live = useRef({ visible, range, theme, onPlace, base, own });
+  live.current = { visible, range, theme, onPlace, base, own };
   const [from, to] = range;
 
   useEffect(() => {
+    let kept = spare;
+    spare = null;
+    // Browsers take the graphics away from maps when there are too many.
+    if (kept?.map.getCanvas().getContext('webgl2')?.isContextLost()) { kept.map.remove(); kept = null; }
+    const box = kept?.box ?? document.createElement('div');
+    box.style.height = '100%';
+    host.current!.append(box);
     let m: MapView;
-    try {
-      m = new MapView({ container: host.current!, style: baseStyle(base, live.current.theme, own), cooperativeGestures: true, attributionControl: { compact: false } });
-    } catch {
-      setProblem('The map needs WebGL, which this browser has turned off.');
-      return;
+    const sizeNow = () => `${box.clientWidth} ${box.clientHeight}`;
+    let size = kept?.size ?? '';
+    if (kept) m = kept.map;
+    else {
+      try {
+        m = new MapView({ container: box, style: baseStyle(base, live.current.theme, own), cooperativeGestures: true, attributionControl: { compact: false }, trackResize: false });
+        size = sizeNow();
+      } catch {
+        box.remove();
+        setProblem('The map needs WebGL, which this browser has turned off.');
+        return;
+      }
+      m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     }
     map.current = m;
-    m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
-    m.on('error', (e) => { if (/fetch|load|http/i.test(e.error?.message ?? '')) setProblem('Some of the background map could not be loaded.'); });
+    // Done here because the map's own way would also resize it, slowly, when it is put aside.
+    const fit = () => { if (box.clientWidth && size !== sizeNow()) { size = sizeNow(); m.resize(); } };
+    fit();
+    const resized = new ResizeObserver(fit);
+    resized.observe(box);
+    const listening: { unsubscribe: () => void }[] = [];
+    listening.push(m.on('error', (e) => { if (/fetch|load|http/i.test(e.error?.message ?? '')) setProblem('Some of the background map could not be loaded.'); }));
     // Every style change drops our layers, so add them again and let the effects refill them.
-    m.on('style.load', () => {
+    listening.push(m.on('style.load', () => {
       const empty = { type: 'FeatureCollection' as const, features: [] };
       // Zero tolerance: draw every recorded point instead of a simplified line.
       m.addSource('paths', { type: 'geojson', data: empty, tolerance: 0 });
@@ -128,8 +155,12 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
         paint: { 'circle-color': ['get', 'color'], 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },
       });
       setReady((n) => n + 1);
-    });
-    m.on('mousemove', (e) => {
+    }));
+    if (kept) {
+      if (kept.look !== lookOf(base, live.current.theme, own)) m.setStyle(baseStyle(base, live.current.theme, own), { diff: false });
+      else if (m.getLayer('cursor')) setReady((n) => n + 1);
+    }
+    listening.push(m.on('mousemove', (e) => {
       const { visible, range } = live.current;
       let best: { time: number; pixels: number } | null = null;
       for (const t of visible) {
@@ -140,9 +171,9 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
         if (!best || pixels < best.pixels) best = { time: near.time, pixels };
       }
       setCursorTime(best && best.pixels < 24 ? best.time : null, 'map');
-    });
-    m.on('click', (e) => live.current.onPlace?.([e.lngLat.lat, e.lngLat.lng]));
-    m.on('mouseout', () => setCursorTime(null, 'map'));
+    }));
+    listening.push(m.on('click', (e) => live.current.onPlace?.([e.lngLat.lat, e.lngLat.lng])));
+    listening.push(m.on('mouseout', () => setCursorTime(null, 'map')));
     const stop = onCursorTime((time) => {
       const { visible, theme } = live.current;
       m.getSource<GeoJSONSource>('cursor')?.setData({
@@ -153,7 +184,18 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
         }),
       });
     });
-    return () => { stop(); m.remove(); map.current = undefined; };
+    return () => {
+      stop();
+      resized.disconnect();
+      listening.forEach((l) => l.unsubscribe());
+      map.current = undefined;
+      m.stop();
+      // Keep the map, not the tracks.
+      for (const id of ['paths', 'route', 'cursor']) m.getSource<GeoJSONSource>(id)?.setData(EMPTY);
+      box.remove();
+      spare?.map.remove();
+      spare = { map: m, box, size, look: lookOf(live.current.base, live.current.theme, live.current.own) };
+    };
   }, []);
 
   const firstStyle = useRef(true);

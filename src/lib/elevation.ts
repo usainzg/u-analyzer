@@ -1,3 +1,4 @@
+import { middleOf } from './numbers';
 import type { Span } from './analysis';
 import { projector, type LatLon } from './gps';
 import { follow, type Route } from './route';
@@ -19,7 +20,6 @@ export interface ElevationResult {
 
 /** Smaller ups and downs than this are treated as noise. */
 const STEP = 3;
-const middle = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 
 /** Total climb and descent, counting a change of direction only once it reaches three metres. */
 export function climbing(values: number[]): { climb: number; descent: number } {
@@ -105,9 +105,9 @@ export function elevationResult(track: Track, [from, to]: Span, again: Span[], r
   const differences = route ? routeHeight(route, track).filter((v): v is number => v !== null) : [];
   return {
     ...climbing(inside.map((i) => calm[i]!)),
-    drift: changes.length >= 30 ? middle(changes) : null,
+    drift: changes.length >= 30 ? middleOf(changes) : null,
     noise: steady.length ? steady.reduce((n, i) => n + Math.abs(raw[i]! - wide[i]!), 0) / steady.length : 0,
-    offset: differences.length >= 30 ? middle(differences) : null,
-    error: differences.length >= 30 ? middle(differences.map(Math.abs)) : null,
+    offset: differences.length >= 30 ? middleOf(differences) : null,
+    error: differences.length >= 30 ? middleOf(differences.map(Math.abs)) : null,
   };
 }

@@ -1,3 +1,4 @@
+import { firstAtLeast } from './numbers';
 import { gapLimit } from './series';
 import type { Track } from './types';
 
@@ -8,13 +9,14 @@ export function pathWithin(track: Track, from: number, to: number): LonLat[][] {
   const limit = gapLimit(track.time);
   const out: LonLat[][] = [];
   let last = -Infinity;
-  track.positions.forEach((p, i) => {
-    const t = track.time[i] + track.offset;
-    if (!p || t < from || t > to) return;
+  for (let i = firstAtLeast(track.time, from - track.offset); i < track.time.length; i++) {
+    const p = track.positions[i], t = track.time[i] + track.offset;
+    if (t > to) break;
+    if (!p || t < from) continue;
     if (t - last > limit) out.push([]);
     out[out.length - 1].push([p[1], p[0]]);
     last = t;
-  });
+  }
   return out.filter((line) => line.length > 1);
 }
 

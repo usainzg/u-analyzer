@@ -1,3 +1,4 @@
+import { middleOf } from './numbers';
 import { projector } from './gps';
 import { remember } from './remember';
 import type { Route, RouteMatch } from './route';
@@ -62,7 +63,6 @@ export interface CornerResult {
   cut: number;
 }
 
-const middle = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 const ENOUGH = 3;
 
 export function cornerPasses(corners: Corner[], track: Track, matches: (RouteMatch | null)[]): { passes: Pass[]; near: number[]; far: number[] } {
@@ -100,7 +100,7 @@ export function cornerResult(route: Route, track: Track, matches: (RouteMatch | 
   const { passes, near, far } = cornerPasses(corners, track, matches);
   if (passes.length < ENOUGH || far.length < 30) return null;
   return {
-    passes: passes.length, error: middle(near), elsewhere: middle(far), peak: middle(passes.map((p) => p.peak)),
+    passes: passes.length, error: middleOf(near), elsewhere: middleOf(far), peak: middleOf(passes.map((p) => p.peak)),
     cut: passes.filter((p) => p.inside >= CUT).length / passes.length,
   };
 }
