@@ -1,4 +1,4 @@
-import { middleOf } from './numbers';
+import { kth, middleOf } from './numbers';
 import { cornerResult, type CornerResult } from './corners';
 import { pathLengthOf, type LatLon } from './gps';
 import { findLaps, repeatability, type Laps, type Repeatability } from './laps';
@@ -86,10 +86,12 @@ export function routeResult(route: Route, track: Track, laps: Laps | null): Rout
 
 /** Typical metres between one day and the device's other days on the same route, or null with too little in common. */
 export function dayVariation(one: RouteResult['profile'], others: RouteResult['profile'][]): number | null {
-  const apart = one.flatMap((v, i) => {
-    if (v === null) return [];
-    const all = others.map((o) => o[i]).filter((o): o is number => o !== null).map((o) => Math.abs(o - v)).sort((a, b) => a - b);
-    return all.length ? [all[Math.floor((all.length - 1) / 2)]] : [];
+  const apart: number[] = [], gaps = new Float64Array(others.length);
+  one.forEach((v, i) => {
+    if (v === null) return;
+    let count = 0;
+    for (const o of others) { const other = o[i]; if (other !== null && other !== undefined) gaps[count++] = Math.abs(other - v); }
+    if (count) apart.push(kth(gaps, count, Math.floor((count - 1) / 2)));
   });
   return apart.length >= 20 ? middleOf(apart) : null;
 }
