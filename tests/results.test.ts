@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batteryResult } from '../src/lib/battery';
+import { batteryGap, batteryResult } from '../src/lib/battery';
 import { climbing, elevationResult, revisits } from '../src/lib/elevation';
 import { cadenceLock, heartReference, heartResult } from '../src/lib/heart';
 import { averages, MEASURES } from '../src/lib/measures';
@@ -89,6 +89,18 @@ describe('battery', () => {
     expect(batteryResult(t)).toMatchObject({ perHour: 5, margin: 0.5, typed: false });
     expect(batteryResult({ ...t, batteryStart: 100, batteryEnd: 80 })).toMatchObject({ perHour: 10, fullHours: 10, typed: true });
     expect(batteryResult({ ...t, batteryStart: 50, batteryEnd: 60 })).toBeNull();
+  });
+  it('says why there is no battery result', () => {
+    const t = { ...track(2), time: [0, 7200], battery: null }, gap = (o: Partial<Track>) => batteryGap({ ...t, ...o });
+    expect(gap({})).toBe('Type both levels');
+    expect(gap({ batteryStart: 90 })).toMatch(/at the end/);
+    expect(gap({ batteryEnd: 90 })).toMatch(/at the start/);
+    expect(gap({ batteryStart: 90, batteryEnd: 85 })).toBeNull();
+    expect(gap({ batteryStart: 90, batteryEnd: 90 })).toBe('No drop seen, so under 0.5% per hour');
+    expect(gap({ batteryStart: 80, batteryEnd: 90 })).toMatch(/higher/);
+    expect(gap({ batteryStart: 90, batteryEnd: 85, time: [0, 60] })).toMatch(/10 minutes/);
+    expect(gap({ battery: { time: [0, 3600, 7200], level: [80, 90, 70] } })).toBe('It was charging');
+    expect(gap({ battery: { time: [0, 7200], level: [80, 80] } })).toMatch(/0\.5%/);
   });
 });
 

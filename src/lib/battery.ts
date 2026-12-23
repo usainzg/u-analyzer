@@ -63,6 +63,20 @@ export function batteryResult(track: Track): BatteryResult | null {
   return { start: level[0], end: level[level.length - 1], hours, ...use, margin: 1 / hours, typed: false };
 }
 
+/** Why there is no battery result, in words, or null when there is one. */
+export function batteryGap(track: Track): string | null {
+  if (batteryResult(track)) return null;
+  const { batteryStart: a, batteryEnd: b, battery } = track, span = track.time[track.time.length - 1] - track.time[0];
+  const typed = typeof a === 'number' && typeof b === 'number';
+  if (!typed && !battery) return typeof a === 'number' ? 'Now type the level at the end' : typeof b === 'number' ? 'Now type the level at the start' : 'Type both levels';
+  const time = battery?.time ?? [], seconds = typed ? span : time[time.length - 1] - time[0];
+  if (seconds < MIN_SPAN) return 'Needs at least 10 minutes';
+  const from = typed ? a : battery!.level[0], to = typed ? b : battery!.level[battery!.level.length - 1];
+  if (to > from) return typed ? 'The end is higher than the start' : 'It was charging';
+  // Whole percents hide any drop smaller than one.
+  return to === from ? `No drop seen, so under ${(3600 / seconds).toFixed(1)}% per hour` : 'It was charging';
+}
+
 export interface Projection {
   hours: number;
   /** Shortest and longest life that whole-percent levels allow. Null when the longest cannot be told. */
