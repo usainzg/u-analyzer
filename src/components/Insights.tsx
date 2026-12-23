@@ -5,9 +5,10 @@ import type { WorkoutSummary } from '../lib/workouts';
 import { DayToDay, dayGroups } from './DayToDay';
 import { DevicePage } from './DevicePage';
 import { HeadToHead } from './HeadToHead';
+import { Review } from './Review';
 import { Scoreboard } from './Scoreboard';
 
-const VIEWS = { board: 'Scoreboard', duel: 'Head to head', device: 'Device', days: 'Same route over days' } as const;
+const VIEWS = { board: 'Scoreboard', duel: 'Head to head', device: 'Device', review: 'Review page', days: 'Same route over days' } as const;
 type ViewName = keyof typeof VIEWS;
 
 /** What all saved workouts say together. */
@@ -26,7 +27,8 @@ export function Insights({ workouts, weights, onWeights, theme }: {
       {view === 'board' ? <Scoreboard workouts={workouts} weights={weights} onWeights={onWeights} onDevice={(m) => { setModel(m); setView('device'); }} />
         : view === 'duel' ? <HeadToHead workouts={workouts} />
           : view === 'device' ? <DevicePage workouts={workouts} model={model} onModel={setModel} />
-            : <DayToDay workouts={workouts} theme={theme} />}
+            : view === 'review' ? <Review workouts={workouts} />
+              : <DayToDay workouts={workouts} theme={theme} />}
     </div>
   );
 }
