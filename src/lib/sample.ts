@@ -1,4 +1,4 @@
-import { Encoder, Profile } from '@garmin/fitsdk';
+import { FIT_EPOCH, MESSAGE, writeFit } from './fit';
 import type { Route } from './route';
 import type { Section } from './sections';
 
@@ -46,23 +46,29 @@ export function sampleFiles(): File[] {
   const ext = (p: number, s: number) => `<Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Speed>${(s / 3.6).toFixed(2)}</Speed><Watts>${Math.round(p)}</Watts></TPX></Extensions>`;
 
   const headUnit = () => {
-    const encoder = new Encoder();
-    const write = (kind: number, message: object) => encoder.onMesg(kind as never, message as never);
-    const semicircles = (degrees: number) => Math.round((degrees * 2 ** 31) / 180);
-    write(Profile.MesgNum.FILE_ID, { type: 'activity', manufacturer: 'development', timeCreated: new Date(start) });
-    const sensor = (deviceIndex: number, antplusDeviceType: number, antDeviceNumber: number) =>
-      write(Profile.MesgNum.DEVICE_INFO, { timestamp: new Date(start), deviceIndex, sourceType: 'antplus', deviceType: antplusDeviceType, antDeviceNumber, manufacturer: 'development' });
-    sensor(1, 120, 1234);
-    sensor(2, 11, 5678);
-    for (let i = 0; i < n; i += 300) write(Profile.MesgNum.BATTERY, { timestamp: new Date(start + i * 1000), capacity: 91 - Math.floor(i / 450) });
-    truth.forEach((t, i) => write(Profile.MesgNum.RECORD, {
-      timestamp: new Date(start + i * 1000), heartRate: Math.round(t.h), power: Math.round(t.p), cadence: Math.round(t.c),
-      // Top bit set: the percentage below it is the right leg's share.
-      leftRightBalance: 128 + Math.round(48 + 2 * Math.sin(i / 200)),
-      speed: t.v / 3.6, altitude: t.e, distance: t.d, positionLat: semicircles(t.lat), positionLong: semicircles(t.lon),
-    }));
-    write(Profile.MesgNum.SESSION, { timestamp: new Date(start + n * 1000), sport: 'cycling' });
-    return encoder.close() as Uint8Array<ArrayBuffer>;
+    const at = (i: number) => start / 1000 - FIT_EPOCH + i;
+    const semicircles = (degrees: number) => (degrees * 2 ** 31) / 180;
+    const development = 255, ant = 1;
+    return writeFit([
+      { message: MESSAGE.fileId, columns: [[0, 'enum'], [1, 'uint16'], [4, 'uint32']], rows: [[4, development, at(0)]] },
+      {
+        message: MESSAGE.deviceInfo,
+        columns: [[253, 'uint32'], [0, 'uint8'], [25, 'enum'], [1, 'uint8'], [21, 'uint16z'], [2, 'uint16']],
+        rows: [[at(0), 1, ant, 120, 1234, development], [at(0), 2, ant, 11, 5678, development]],
+      },
+      {
+        message: MESSAGE.battery, columns: [[253, 'uint32'], [2, 'uint8']],
+        rows: Array.from({ length: Math.ceil(n / 300) }, (_, i) => [at(i * 300), 91 - Math.floor((i * 300) / 450)]),
+      },
+      {
+        message: MESSAGE.record,
+        columns: [[253, 'uint32'], [3, 'uint8'], [7, 'uint16'], [4, 'uint8'], [30, 'uint8'], [6, 'uint16'], [2, 'uint16'], [5, 'uint32'], [0, 'sint32'], [1, 'sint32']],
+        // Leg balance has its top bit set: the percentage below it is the right leg's share.
+        rows: truth.map((t, i) => [at(i), t.h, t.p, t.c, 128 + Math.round(48 + 2 * Math.sin(i / 200)),
+          (t.v / 3.6) * 1000, (t.e + 500) * 5, t.d * 100, semicircles(t.lat), semicircles(t.lon)]),
+      },
+      { message: MESSAGE.session, columns: [[253, 'uint32'], [5, 'enum']], rows: [[at(n), 2]] },
+    ]);
   };
 
   return [

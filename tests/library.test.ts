@@ -62,7 +62,7 @@ describe('workout backup', () => {
   });
   it('rejects or repairs hostile input', () => {
     const wrap = (files: unknown, version = 1) => JSON.stringify({ format: 'plumbline-workout', version, files });
-    for (const bad of ['{', '{}', 'null', wrap([]), wrap([null]), wrap([{ data: '%%' }])]) expect(() => unpackWorkout(bad)).toThrow(/not a Plumbline/);
+    for (const bad of ['{', '{}', 'null', wrap([]), wrap([null]), wrap([{ data: '%%' }])]) expect(() => unpackWorkout(bad)).toThrow(/not a u-analyzer/);
     expect(() => unpackWorkout(wrap([{ data: '' }], 2))).toThrow(/newer/);
     const { files } = unpackWorkout(wrap([{ data: 'AA==', settings: { slot: 999, offset: 'x', hidden: ['nope', 'power'] } }, { data: 'AA==', settings: { slot: 0 } }]));
     expect(files.map((f) => f.settings.slot)).toEqual([0, 1]);

@@ -72,7 +72,7 @@ export function Chart(props: Props) {
         drag: { x: isTime, y: false, setScale: false },
         points: { size: 8 },
         // Share the crosshair only; zoom is shared through React state.
-        ...(isTime && { sync: { key: 'plumbline', filters: { pub: (type: string) => type === 'mousemove' || type === 'mouseleave' } } }),
+        ...(isTime && { sync: { key: 'u-analyzer', filters: { pub: (type: string) => type === 'mousemove' || type === 'mouseleave' } } }),
         bind: { dblclick: () => () => { live.current.onRange?.(null); return null; } },
       },
       axes: [

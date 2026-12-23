@@ -46,6 +46,7 @@ let opening: Promise<IDBDatabase> | undefined;
 
 function database(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
+    // Named after the app's first title. Changing it would lose what people have saved.
     const request = indexedDB.open('plumbline', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('workouts', { keyPath: 'id' });
     request.onsuccess = () => resolve(request.result);
@@ -77,7 +78,9 @@ export async function listWorkouts(): Promise<WorkoutSummary[]> {
 
 // ---- One-file backup, for moving a workout to another browser or person ----
 
-const FORMAT = 'plumbline-workout';
+const FORMAT = 'u-analyzer-workout';
+/** The second was written before the app was renamed. */
+const FORMATS = [FORMAT, 'plumbline-workout'];
 
 function base64(bytes: Uint8Array): string {
   let text = '';
@@ -113,11 +116,11 @@ function readSections(v: unknown): Section[] {
 
 /** Backups may come from someone else, so every field is checked rather than trusted. */
 export function unpackWorkout(source: string): Workout {
-  const bad = () => new Error('This is not a Plumbline workout file, or it is damaged.');
+  const bad = () => new Error('This is not a u-analyzer workout file, or it is damaged.');
   let raw: Record<string, unknown>;
   try { raw = JSON.parse(source); } catch { throw bad(); }
-  if (raw?.format !== FORMAT || !Array.isArray(raw.files) || !raw.files.length) throw bad();
-  if (raw.version !== 1) throw new Error('This workout was saved by a newer version of Plumbline.');
+  if (!FORMATS.includes(raw?.format as string) || !Array.isArray(raw.files) || !raw.files.length) throw bad();
+  if (raw.version !== 1) throw new Error('This workout was saved by a newer version of u-analyzer.');
   const slots = new Set<number>();
   const files = raw.files.slice(0, MAX_TRACKS).map((f: Record<string, unknown>): SavedFile => {
     if (typeof f?.data !== 'string') throw bad();
@@ -143,4 +146,4 @@ export function unpackWorkout(source: string): Workout {
   };
 }
 
-export const isPacked = (start: string) => start.trimStart().startsWith(`{"format":"${FORMAT}"`);
+export const isPacked = (start: string) => FORMATS.some((f) => start.trimStart().startsWith(`{"format":"${f}"`));

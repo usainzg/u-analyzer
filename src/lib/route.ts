@@ -1,5 +1,6 @@
-import { Decoder, Stream } from '@garmin/fitsdk';
+import { isFit, MESSAGE, readFit } from './fit';
 import { pathLengthOf, projector, type LatLon } from './gps';
+import { DEGREES, LAT, LON } from './parseFit';
 import type { Track, Values } from './types';
 
 /** A path known in advance, with no times: from a route file, or drawn on the map. */
@@ -84,11 +85,10 @@ function checked(points: LatLon[], name: string): Route {
 export async function readRoute(file: File): Promise<Route> {
   const name = file.name.replace(/\.(gpx|tcx|fit|xml)$/i, '');
   const buffer = await file.arrayBuffer();
-  if (String.fromCharCode(...new Uint8Array(buffer, 0, Math.min(12, buffer.byteLength)).subarray(8)) === '.FIT') {
-    const { messages } = new Decoder(Stream.fromArrayBuffer(buffer)).read();
-    const records = (messages as unknown as { recordMesgs?: { positionLat?: number; positionLong?: number }[] }).recordMesgs ?? [];
-    const k = 180 / 2 ** 31;
-    return checked(records.map((r): LatLon => [(r.positionLat ?? NaN) * k, (r.positionLong ?? NaN) * k]), name);
+  if (isFit(buffer)) {
+    const degrees = (v: unknown) => (typeof v === 'number' ? v * DEGREES : NaN);
+    const records = readFit(buffer).rows.get(MESSAGE.record) ?? [];
+    return checked(records.map((r): LatLon => [degrees(r[LAT]), degrees(r[LON])]), name);
   }
   const doc = new DOMParser().parseFromString(new TextDecoder().decode(buffer).replace(/^\uFEFF?\s*/, ''), 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('Use a GPX, TCX or FIT file for the route.');
@@ -107,5 +107,5 @@ export async function readRoute(file: File): Promise<Route> {
 const escape = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export const routeToGpx = ({ name, points }: Route) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Plumbline" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${escape(name)}</name><trkseg>\n${
+  `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="u-analyzer" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${escape(name)}</name><trkseg>\n${
     points.map(([lat, lon]) => `<trkpt lat="${lat.toFixed(7)}" lon="${lon.toFixed(7)}"/>`).join('\n')}\n</trkseg></trk></gpx>\n`;

@@ -31,6 +31,7 @@ export function lineName(track: Track, channel: Channel, names: SensorNames): st
   return name ? `${name} · ${track.name}` : track.name;
 }
 
+// Named after the app's first title. Changing it would lose what people have saved.
 const KEY = 'plumbline.sensors';
 
 export function loadSensorNames(): SensorNames {

@@ -261,7 +261,7 @@ export function App() {
     download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
   const exportWorkout = async () => {
     const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine }));
-    download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.plumbline`);
+    download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.u-analyzer`);
   };
 
   const messages = problems.length > 0 && (
@@ -273,12 +273,12 @@ export function App() {
 
   return (
     <>
-      <input ref={picker} type="file" multiple hidden accept=".fit,.tcx,.gpx,.gz,.xml,.plumbline"
+      <input ref={picker} type="file" multiple hidden accept=".fit,.tcx,.gpx,.gz,.xml,.u-analyzer,.plumbline"
         onChange={(e) => { void addFiles([...e.target.files!]); e.target.value = ''; }} />
       <datalist id="gps-modes">{['GPS only', 'All systems', 'Dual-band', 'Automatic'].map((m) => <option key={m} value={m} />)}</datalist>
       {dragging && <div className="drop-overlay">Drop files to add them</div>}
       <header className="top">
-        <h1><img src="/icon.svg" alt="" width="26" height="26" /> Plumbline</h1>
+        <h1><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="26" height="26" /> u-analyzer</h1>
         {first && <>
           <button onClick={() => void goHome()}>All workouts</button>
           <input className="workout-name" aria-label="Workout name" value={workoutName} onChange={(e) => setWorkoutName(e.target.value)} />
