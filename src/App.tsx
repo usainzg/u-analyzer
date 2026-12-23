@@ -11,6 +11,7 @@ import { Insights } from './components/Insights';
 import { Library } from './components/Library';
 import { Pace } from './components/Pace';
 import { PlanTest } from './components/PlanTest';
+import { Report } from './components/Report';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
 import { withLegs } from './lib/analysis';
@@ -72,6 +73,7 @@ export function App() {
   const [speedSlot, setSpeedSlot] = useState<number | null>(null);
   const [notes, setNotes] = useState(NO_NOTES);
   const [planning, setPlanning] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [backedUp, setBackedUp] = useState(loadBackedUp);
   const changeWeights = (w: Weights) => { setWeights(w); saveWeights(w); };
   const [notice, setNotice] = useState('');
@@ -405,6 +407,8 @@ export function App() {
         </main>
       ) : (
         <main className="workspace">
+          {reporting && <Report tracks={tracks} name={workoutName} notes={notes} smoothing={smoothing} pace={pace} setup={{ route, sections, lapLine, heartSlot, speedSlot }}
+            workoutId={workoutId} library={library} weights={weights} onClose={() => setReporting(false)} />}
           <aside>
             <ul className="tracks">
               {tracks.map((t, i) => (
@@ -417,6 +421,7 @@ export function App() {
               {busy ? 'Reading…' : tracks.length >= MAX_TRACKS ? `Limit of ${MAX_TRACKS} files reached` : 'Add files'}
             </button>
             <div className="exports">
+              <button onClick={() => setReporting(true)} title="One page with the map, results, conditions and charts">Share a report</button>
               <button onClick={exportCsv} title="Values for the visible section, one row per second">Export data (CSV)</button>
               <button onClick={() => void exportWorkout()} title="One file with the original recordings and your settings">Back up workout</button>
             </div>
