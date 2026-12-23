@@ -1,7 +1,8 @@
-import { batteryGap, batteryResult } from '../lib/battery';
+import { batteryGap, batteryResult, hasLevels } from '../lib/battery';
 import { listed } from '../lib/conditions';
 import { duration } from '../lib/format';
 import type { Track } from '../lib/types';
+import type { WorkoutSummary } from '../lib/workouts';
 import { BatteryChart } from './BatteryChart';
 import type { View } from './ChannelChart';
 import { Marks } from './Marks';
@@ -9,8 +10,8 @@ import { Projected } from './Projected';
 import { Swatch } from './Swatch';
 import { ResultTable } from './ResultTable';
 
-export function Battery({ tracks, view, known, onChange }: { known: string[]; tracks: Track[]; view: View; onChange: (id: string, change: Partial<Track>) => void }) {
-  const powered = tracks.filter((t) => t.battery);
+export function Battery({ tracks, view, known, library, workoutId, onChange }: { known: string[]; library: WorkoutSummary[]; workoutId: string; tracks: Track[]; view: View; onChange: (id: string, change: Partial<Track>) => void }) {
+  const powered = tracks.filter(hasLevels);
   const silent = tracks.filter((t) => !t.battery && !(typeof t.batteryStart === 'number' && typeof t.batteryEnd === 'number'));
   const read = (text: string) => (text.trim() === '' ? null : Math.min(100, Math.max(0, Math.round(Number(text) || 0))));
   return <>
@@ -61,8 +62,8 @@ export function Battery({ tracks, view, known, onChange }: { known: string[]; tr
         Levels are whole percents, so short workouts leave a lot of doubt, shown after ±. The first level and the last one it reports are used.
       </p>
     </section>
-    <Projected tracks={tracks} theme={view.theme} />
-    <Marks tracks={tracks} known={known} theme={view.theme} onChange={onChange} />
+    <Projected tracks={tracks} theme={view.theme} library={library} workoutId={workoutId} onChange={onChange} />
     {powered.length > 0 && <BatteryChart tracks={powered} view={view} />}
+    <Marks tracks={tracks} known={known} theme={view.theme} onChange={onChange} />
   </>;
 }

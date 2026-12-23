@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batteryGap, batteryResult } from '../src/lib/battery';
+import { batteryData, batteryFlat, batteryGap, batteryResult, batteryVerdict, pool } from '../src/lib/battery';
 import { climbing, elevationResult, revisits } from '../src/lib/elevation';
 import { cadenceLock, heartReference, heartResult } from '../src/lib/heart';
 import { averages, MEASURES } from '../src/lib/measures';
@@ -89,6 +89,31 @@ describe('battery', () => {
     expect(batteryResult(t)).toMatchObject({ perHour: 5, margin: 0.5, typed: false });
     expect(batteryResult({ ...t, batteryStart: 100, batteryEnd: 80 })).toMatchObject({ perHour: 10, fullHours: 10, typed: true });
     expect(batteryResult({ ...t, batteryStart: 50, batteryEnd: 60 })).toBeNull();
+  });
+  it('adds workouts together, which narrows the doubt', () => {
+    const r = (perHour: number, hours: number) => ({ start: 100, end: 100 - perHour * hours, hours, perHour, margin: 1 / hours, fullHours: 100 / perHour, typed: true });
+    expect(pool([r(4, 2)])).toEqual({ hours: 2, perHour: 4, margin: 0.5 });
+    // Two hours at 4 and six at 8 is 56% in eight hours, not the average of 4 and 8.
+    expect(pool([r(4, 2), r(8, 6)]).perHour).toBe(7);
+    expect(pool([r(4, 2), r(4, 2), r(4, 2), r(4, 2)])).toEqual({ hours: 8, perHour: 4, margin: 0.25 });
+    // An hour in which the level never moved still counts.
+    expect(pool([r(4, 1), { perHour: 0, hours: 1 }]).perHour).toBe(2);
+    const t = track(2, { time: [0, 3600] });
+    expect(batteryFlat({ ...t, batteryStart: 80, batteryEnd: 80 })).toBe(1);
+    expect(batteryFlat({ ...t, battery: { time: [0, 3600], level: [80, 80] } })).toBe(1);
+    expect(batteryFlat({ ...t, batteryStart: 80, batteryEnd: 79 })).toBeNull();
+    expect(batteryFlat({ ...t, battery: { time: [0, 9, 3600], level: [80, 90, 80] } })).toBeNull();
+    expect(batteryFlat(t)).toBeNull();
+  });
+  it('names a winner only when the gap is larger than the doubt', () => {
+    expect(batteryVerdict([{ perHour: 4, margin: 0.5 }])).toBeNull();
+    expect(batteryVerdict([{ perHour: 6, margin: 0.5 }, { perHour: 9, margin: 0.5 }, { perHour: 4, margin: 0.5 }])).toEqual({ best: 2, next: 0, clear: true, needed: 1 });
+    expect(batteryVerdict([{ perHour: 3.3, margin: 0.8 }, { perHour: 2.3, margin: 0.8 }])).toMatchObject({ best: 1, clear: false, needed: 2 });
+    expect(batteryVerdict([{ perHour: 3, margin: 0.8 }, { perHour: 3, margin: 0.8 }])).toMatchObject({ clear: false, needed: null });
+  });
+  it('draws typed levels as a straight line, instead of the ones in the file', () => {
+    const t = track(5, { battery: { time: [0, 4], level: [50, 40] }, batteryStart: 90, batteryEnd: 82, offset: 10 });
+    expect(batteryData([t])).toEqual([[10, 11, 12, 13, 14], [90, 88, 86, 84, 82]]);
   });
   it('says why there is no battery result', () => {
     const t = { ...track(2), time: [0, 7200], battery: null }, gap = (o: Partial<Track>) => batteryGap({ ...t, ...o });

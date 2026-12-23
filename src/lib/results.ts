@@ -1,6 +1,6 @@
 import { middleOf } from './numbers';
 import type { Wear } from './conditions';
-import { batteryResult, type BatteryResult } from './battery';
+import { batteryFlat, batteryResult, type BatteryResult } from './battery';
 import { elevationResult, revisits, sharedSpan, type ElevationResult } from './elevation';
 import { hasGps, type LatLon } from './gps';
 import { heartReference, heartResult, heartSensor, type HeartResult } from './heart';
@@ -15,7 +15,7 @@ import type { Track } from './types';
 import { marksOf } from './usage';
 
 /** Raise this whenever a calculation changes: saved workouts are then worked out again. */
-export const RESULTS_VERSION = 5;
+export const RESULTS_VERSION = 6;
 
 /** Everything measured about one device in one workout. A part is null when it could not be measured. */
 export interface DeviceResult extends Score {
@@ -29,6 +29,10 @@ export interface DeviceResult extends Score {
   heart: HeartResult | null;
   pace?: PaceResult | null;
   battery: BatteryResult | null;
+  /** Hours recorded without a visible drop, for adding workouts together. */
+  batteryFlat?: number | null;
+  /** Hours the maker promises, if typed in, so other workouts with this device can use it. */
+  batteryClaim?: number;
   /** What was switched on, which changes how long a battery lasts. */
   usage?: string[];
   wear?: Wear | null;
@@ -103,6 +107,8 @@ export function measureWorkout(tracks: Track[], setup: Setup): DeviceResult[] {
     heart: heartSensor(track) ? null : heart.get(track) ?? null,
     pace: speedSensor(track) ? null : pace.get(track) ?? null,
     battery: batteryResult(track),
+    batteryFlat: batteryFlat(track),
+    ...(track.batteryClaim && { batteryClaim: track.batteryClaim }),
     usage: marksOf(track),
     wear: track.wear ?? null,
   }));

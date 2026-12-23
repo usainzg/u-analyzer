@@ -60,6 +60,7 @@ td small { display: block; font-weight: 400; }
 .copy button { padding: 3px 8px; }
 .apart { margin: 0 0 12px; }
 .track .rename { font-size: 13px; padding: 0; text-align: left; }
+.verdict { margin: 4px 0 10px; }
 .warning { background: var(--note); border-radius: 8px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
 .level { width: 74px; text-align: right; padding: 3px 6px !important; }
 .score { font-size: 17px; }

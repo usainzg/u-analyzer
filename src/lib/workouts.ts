@@ -1,3 +1,4 @@
+import { readClaim } from './battery';
 import { NO_NOTES, readNotes, readWear, type TestNotes } from './conditions';
 import { cleanMarks } from './usage';
 import { readPlaces, type Place } from './places';
@@ -8,7 +9,7 @@ import { addSection, KINDS, type Section, type Surroundings } from './sections';
 import { RESULTS_VERSION, type DeviceResult } from './results';
 import { CHANNELS, type Track } from './types';
 
-export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode' | 'batteryStart' | 'batteryEnd' | 'usage' | 'wear'>;
+export type TrackSettings = Pick<Track, 'name' | 'slot' | 'offset' | 'hidden' | 'leftOnly' | 'model' | 'mode' | 'batteryStart' | 'batteryEnd' | 'batteryClaim' | 'usage' | 'wear'>;
 export interface SavedFile { fileName: string; data: Blob; settings: TrackSettings }
 export interface Workout {
   id: string;
@@ -50,7 +51,7 @@ export function toWorkout(
     start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
     files: tracks.map((t) => ({
       fileName: t.fileName, data: t.source,
-      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode, batteryStart: t.batteryStart ?? null, batteryEnd: t.batteryEnd ?? null, ...(t.usage && { usage: t.usage }), ...(t.wear && { wear: t.wear }) },
+      settings: { name: t.name, slot: t.slot, offset: t.offset, hidden: t.hidden, leftOnly: t.leftOnly, model: t.model, mode: t.mode, batteryStart: t.batteryStart ?? null, batteryEnd: t.batteryEnd ?? null, ...(t.batteryClaim && { batteryClaim: t.batteryClaim }), ...(t.usage && { usage: t.usage }), ...(t.wear && { wear: t.wear }) },
     })),
   };
 }
@@ -178,7 +179,7 @@ export function unpackWorkout(source: string, keepIdentity = false): Workout {
       fileName, data,
       settings: {
         name: text(s.name, fileName), slot, offset: whole(s.offset), leftOnly: s.leftOnly === true, model: text(s.model, ''), mode: text(s.mode, ''),
-        batteryStart: level(s.batteryStart), batteryEnd: level(s.batteryEnd),
+        batteryStart: level(s.batteryStart), batteryEnd: level(s.batteryEnd), ...(readClaim(s.batteryClaim) && { batteryClaim: readClaim(s.batteryClaim) }),
         ...(Array.isArray(s.usage) && { usage: cleanMarks(s.usage.filter((m): m is string => typeof m === 'string')) }),
         ...(readWear(s.wear) && { wear: readWear(s.wear) }),
         hidden: [...CHANNELS, 'map' as const].filter((c) => Array.isArray(s.hidden) && s.hidden.includes(c)),
