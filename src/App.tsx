@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Chart, type Range } from './components/Chart';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Accuracy } from './components/Accuracy';
+import { ChannelChart, type View } from './components/ChannelChart';
+import type { Range } from './components/Chart';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
+import { withLegs } from './lib/analysis';
 import { day } from './lib/format';
 import { MAX_TRACKS, type Theme } from './lib/palette';
 import { parseFile } from './lib/parseFile';
@@ -9,14 +12,19 @@ import { isFootSport } from './lib/recording';
 import { sampleFiles } from './lib/sample';
 import { timeBounds } from './lib/series';
 import { suggestOffset, type OffsetSuggestion } from './lib/suggestOffset';
-import { CHANNELS, type Track } from './lib/types';
+import { CHANNELS, type Channel, type Track } from './lib/types';
+
+// The map library is large, so load it only when a recording has GPS.
+const TrackMap = lazy(() => import('./components/TrackMap'));
 
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 const pairKey = (a: Track, b: Track) => `${a.id}>${b.id}`;
 
 export function App() {
-  const [tracks, setTracks] = useState<Track[]>([]);
+  const [stored, setTracks] = useState<Track[]>([]);
+  const tracks = useMemo(() => stored.map(withLegs), [stored]);
+  const [tab, setTab] = useState<'overlay' | 'accuracy'>('overlay');
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -40,7 +48,7 @@ export function App() {
       try {
         const recording = await parseFile(file);
         added.push({
-          ...recording, id: crypto.randomUUID(), fileName: file.name, slot: -1, offset: 0, hidden: [],
+          ...recording, id: crypto.randomUUID(), fileName: file.name, slot: -1, offset: 0, hidden: [], leftOnly: false,
           name: file.name.replace(/\.gz$/i, '').replace(/\.(fit|tcx|gpx|xml)$/i, ''),
         });
       } catch (e) {
@@ -119,6 +127,13 @@ export function App() {
     return m && { ...m, offset: m.offset + first.offset };
   };
 
+  const toggle = (id: string, item: Channel | 'map') => {
+    const { hidden } = tracks.find((t) => t.id === id)!;
+    patch(id, { hidden: hidden.includes(item) ? hidden.filter((h) => h !== item) : [...hidden, item] });
+  };
+  const located = useMemo(() => tracks.filter((t) => t.positions.some(Boolean)), [tracks]);
+  const view: View = { range, origin: bounds[0], elapsed, pace, smoothing, theme, onRange: changeZoom };
+
   const messages = problems.length > 0 && (
     <div className="problems" role="alert">
       <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -164,6 +179,10 @@ export function App() {
             <p className="muted">Files stay in this browser. Reloading the page clears them.</p>
           </aside>
           <div className="charts">
+            <nav className="tabs" aria-label="Views">
+              <button aria-current={tab === 'overlay' ? 'page' : undefined} onClick={() => setTab('overlay')}>Overlay</button>
+              <button aria-current={tab === 'accuracy' ? 'page' : undefined} onClick={() => setTab('accuracy')}>Accuracy</button>
+            </nav>
             <div className="toolbar" role="group" aria-label="Chart controls">
               <label>Time
                 <select value={elapsed ? 'elapsed' : 'clock'} onChange={(e) => setElapsed(e.target.value === 'elapsed')}>
@@ -192,15 +211,19 @@ export function App() {
             </div>
             {messages}
             <p className="muted hint">Drag across a chart to zoom, double-click to show all. Click a device name to hide it from that chart.</p>
-            {channels.map((c) => (
-              <Chart key={c} channel={c} tracks={tracks.filter((t) => t.channels[c])} window={smoothing} range={range}
-                origin={bounds[0]} elapsed={elapsed} pace={pace} theme={theme} onRange={changeZoom}
-                onToggle={(id) => {
-                  const t = tracks.find((x) => x.id === id)!;
-                  patch(id, { hidden: t.hidden.includes(c) ? t.hidden.filter((h) => h !== c) : [...t.hidden, c] });
-                }} />
-            ))}
-            <Summary tracks={tracks} channels={channels} range={range} zoomed={zoom !== null} pace={pace} theme={theme} />
+            {tab === 'accuracy' ? <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} /> : (
+              <div className={located.length ? 'overlay with-map' : 'overlay'}>
+                {located.length > 0 && (
+                  <Suspense fallback={<section className="card map muted">Loading map…</section>}>
+                    <TrackMap tracks={located} range={range} bounds={bounds} theme={theme} onToggle={(id) => toggle(id, 'map')} />
+                  </Suspense>
+                )}
+                <div className="stack">
+                  {channels.map((c) => <ChannelChart key={c} channel={c} tracks={tracks} view={view} onToggle={(id) => toggle(id, c)} />)}
+                  <Summary tracks={tracks} channels={channels} range={range} zoomed={zoom !== null} pace={pace} theme={theme} />
+                </div>
+              </div>
+            )}
           </div>
         </main>
       )}

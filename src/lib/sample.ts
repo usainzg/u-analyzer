@@ -1,3 +1,5 @@
+import { Encoder, Profile } from '@garmin/fitsdk';
+
 /** Simulated ride recorded by three imaginary devices, so the app can be tried without files. */
 export function sampleFiles(): File[] {
   let seed = 7;
@@ -23,19 +25,32 @@ export function sampleFiles(): File[] {
     new File([`<?xml version="1.0"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Lap><Track>${
       truth.map((t, i) => (i < from ? '' : row(t, i) && `<Trackpoint><Time>${iso(i, shift)}</Time>${row(t, i)}</Trackpoint>`)).join('')
     }</Track></Lap></Activity></Activities></TrainingCenterDatabase>`], name);
-  const hr = (x: number) => `<HeartRateBpm><Value>${Math.round(x)}</Value></HeartRateBpm>`;
   const ext = (p: number, s: number) => `<Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Speed>${(s / 3.6).toFixed(2)}</Speed><Watts>${Math.round(p)}</Watts></TPX></Extensions>`;
 
+  const headUnit = () => {
+    const encoder = new Encoder();
+    const write = (kind: number, message: object) => encoder.onMesg(kind as never, message as never);
+    const semicircles = (degrees: number) => Math.round((degrees * 2 ** 31) / 180);
+    write(Profile.MesgNum.FILE_ID, { type: 'activity', manufacturer: 'development', timeCreated: new Date(start) });
+    truth.forEach((t, i) => write(Profile.MesgNum.RECORD, {
+      timestamp: new Date(start + i * 1000), heartRate: Math.round(t.h), power: Math.round(t.p), cadence: Math.round(t.c),
+      // Top bit set: the percentage below it is the right leg's share.
+      leftRightBalance: 128 + Math.round(48 + 2 * Math.sin(i / 200)),
+      speed: t.v / 3.6, altitude: t.e, distance: t.d, positionLat: semicircles(t.lat), positionLong: semicircles(t.lon),
+    }));
+    write(Profile.MesgNum.SESSION, { timestamp: new Date(start + n * 1000), sport: 'cycling' });
+    return encoder.close() as Uint8Array<ArrayBuffer>;
+  };
+
   return [
-    tcx('Head unit + pedals (simulated).tcx', 0, 0, (t) =>
-      `<AltitudeMeters>${t.e.toFixed(1)}</AltitudeMeters><DistanceMeters>${t.d.toFixed(1)}</DistanceMeters>${hr(t.h)}<Cadence>${Math.round(t.c)}</Cadence>${ext(t.p, t.v)}`),
+    new File([headUnit()], 'Head unit + pedals (simulated).fit'),
     tcx('Smart trainer (simulated).tcx', 14, 6, (t) =>
       `<DistanceMeters>${(t.d * 1.012).toFixed(1)}</DistanceMeters><Cadence>${Math.round(t.c)}</Cadence>${ext(t.p * 0.97 - 2, t.v * 1.012)}`),
     new File([`<?xml version="1.0"?><gpx version="1.1" creator="Optical watch (simulated)" xmlns="http://www.topografix.com/GPX/1/1"><trk><type>cycling</type><trkseg>${
       truth.map((t, i) => {
         if (i > 1500 && i < 1590) return '';
         const lagged = truth[Math.max(0, i - 9)].h + (i > 640 && i < 760 ? -22 : 0) + rand() * 3;
-        return `<trkpt lat="${t.lat.toFixed(6)}" lon="${t.lon.toFixed(6)}"><ele>${(t.e + 6).toFixed(1)}</ele><time>${iso(i, 0)}</time><extensions><hr>${Math.round(lagged)}</hr></extensions></trkpt>`;
+        return `<trkpt lat="${(t.lat + 4e-5 * Math.sin(i / 37)).toFixed(6)}" lon="${(t.lon + 6e-5 * Math.sin(i / 53)).toFixed(6)}"><ele>${(t.e + 6).toFixed(1)}</ele><time>${iso(i, 0)}</time><extensions><hr>${Math.round(lagged)}</hr></extensions></trkpt>`;
       }).join('')
     }</trkseg></trk></gpx>`], 'Optical watch (simulated).gpx'),
   ];

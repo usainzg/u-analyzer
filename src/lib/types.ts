@@ -1,4 +1,4 @@
-export const CHANNELS = ['heartRate', 'power', 'cadence', 'speed', 'elevation', 'distance'] as const;
+export const CHANNELS = ['heartRate', 'power', 'powerLeft', 'powerRight', 'cadence', 'speed', 'elevation', 'distance'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /** null means the device recorded no value at that moment. */
@@ -24,12 +24,16 @@ export interface Track extends Recording {
   slot: number;
   /** Seconds added to every timestamp. */
   offset: number;
-  hidden: Channel[];
+  hidden: (Channel | 'map')[];
+  /** The meter measures the left leg and doubles it. */
+  leftOnly: boolean;
 }
 
 export const CHANNEL_INFO: Record<Channel, { label: string; unit: string; digits: number }> = {
   heartRate: { label: 'Heart rate', unit: 'bpm', digits: 0 },
   power: { label: 'Power', unit: 'W', digits: 0 },
+  powerLeft: { label: 'Left leg power', unit: 'W', digits: 0 },
+  powerRight: { label: 'Right leg power', unit: 'W', digits: 0 },
   cadence: { label: 'Cadence', unit: 'rpm', digits: 0 },
   speed: { label: 'Speed', unit: 'km/h', digits: 1 },
   elevation: { label: 'Elevation', unit: 'm', digits: 0 },

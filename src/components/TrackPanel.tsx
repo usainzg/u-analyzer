@@ -35,6 +35,12 @@ export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemo
         <input id={`offset-${track.id}`} type="number" step={1} value={track.offset} onChange={(e) => setOffset(e.target.valueAsNumber)} />
         <span>s</span>
       </div>
+      {track.channels.power && (
+        <label className="check" title="Splits its doubled total back into the left leg it measured">
+          <input type="checkbox" checked={track.leftOnly} onChange={(e) => onChange({ leftOnly: e.target.checked })} />
+          Left-only power meter
+        </label>
+      )}
       {!isFirst && suggestion && suggestion.offset !== track.offset && (
         <div className="suggestion">
           <span>

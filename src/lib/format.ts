@@ -25,3 +25,15 @@ export function value(channel: Channel, v: number | null | undefined, pace: bool
 
 export const unit = (channel: Channel, pace: boolean) =>
   channel === 'speed' && pace ? 'min/km' : CHANNEL_INFO[channel].unit;
+
+export function shortDuration(total: number): string {
+  const s = Math.round(total);
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)}:${two(s % 60)}` : `${s / 60} min`;
+  return s % 3600 ? duration(s) : `${s / 3600} h`;
+}
+
+export const signedValue = (v: number, digits: number) => {
+  const text = Math.abs(v).toFixed(digits);
+  return Number(text) === 0 ? text : (v < 0 ? '−' : '+') + text;
+};

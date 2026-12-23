@@ -10,10 +10,24 @@ Compare recordings of one workout from several devices. Files are read in the br
 - `src/lib/parse*.ts`: FIT, TCX and GPX readers, all producing a `Recording`
 - `src/lib/series.ts`: time alignment, gap handling and smoothing
 - `src/lib/suggestOffset.ts`: finds clock differences by matching signals
+- `src/lib/analysis.ts`: agreement statistics, dropouts and power curve
+- `src/lib/geo.ts`: GPS paths and positions
 - `src/components/`: charts, device panel and summary table
 
 Data rules: samples are rounded to whole seconds, missing values are never interpolated, lines break at
 recording gaps, and speed or distance is shown only when the file contains it.
+
+## Satellite background
+
+The map shows tracks only, or free OpenFreeMap streets. To add satellite imagery, get tiles from a provider
+whose terms allow it, then create `.env.local` and restart the app:
+
+    VITE_SATELLITE_TILES=https://provider.example/{z}/{x}/{y}.jpg?key=YOUR_KEY
+    VITE_SATELLITE_ATTRIBUTION=Credit text the provider asks for
+
+The key is visible to anyone who can open the app, so restrict it to your own site at the provider.
+
+## Licence note
 
 FIT decoding uses Garmin's FIT SDK, which has its own licence. Read `node_modules/@garmin/fitsdk/LICENSE.txt`
 before publishing the app.

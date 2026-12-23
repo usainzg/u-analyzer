@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState } from 'react';
+import { LngLatBounds, Map as MapView, NavigationControl, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { onCursorTime, setCursorTime } from '../lib/cursor';
+import { momentNear, pathWithin, positionAt } from '../lib/geo';
+import { color, type Theme } from '../lib/palette';
+import type { Track } from '../lib/types';
+import type { Range } from './Chart';
+import { Swatch } from './Swatch';
+
+setWorkerUrl(workerUrl);
+
+type Base = 'none' | 'streets' | 'satellite';
+const SATELLITE: string | undefined = import.meta.env.VITE_SATELLITE_TILES;
+const CREDIT: string = import.meta.env.VITE_SATELLITE_ATTRIBUTION ?? '';
+
+function baseStyle(base: Base, theme: Theme): StyleSpecification | string {
+  if (base === 'streets') return 'https://tiles.openfreemap.org/styles/liberty';
+  const satellite = base === 'satellite' && SATELLITE;
+  return {
+    version: 8,
+    sources: satellite ? { satellite: { type: 'raster', tiles: [satellite], tileSize: 256, maxzoom: 19, attribution: CREDIT } } : {},
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': theme === 'dark' ? '#121615' : '#eef1f0' } },
+      ...(satellite ? [{ id: 'satellite', type: 'raster' as const, source: 'satellite' }] : []),
+    ],
+  };
+}
+
+interface Props { tracks: Track[]; range: Range; bounds: Range; theme: Theme; onToggle: (id: string) => void }
+
+export default function TrackMap({ tracks, range, bounds, theme, onToggle }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const map = useRef<MapView>(undefined);
+  const [base, setBase] = useState<Base>('none');
+  const [ready, setReady] = useState(0);
+  const [problem, setProblem] = useState('');
+  const visible = tracks.filter((t) => !t.hidden.includes('map'));
+  const live = useRef({ visible, range, theme });
+  live.current = { visible, range, theme };
+  const [from, to] = range;
+
+  useEffect(() => {
+    let m: MapView;
+    try {
+      m = new MapView({ container: host.current!, style: baseStyle('none', live.current.theme), cooperativeGestures: true, attributionControl: { compact: true } });
+    } catch {
+      setProblem('The map needs WebGL, which this browser has turned off.');
+      return;
+    }
+    map.current = m;
+    m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    m.on('error', (e) => { if (/fetch|load|http/i.test(e.error?.message ?? '')) setProblem('Some of the background map could not be loaded.'); });
+    // Every style change drops our layers, so add them again and let the effects refill them.
+    m.on('style.load', () => {
+      const empty = { type: 'FeatureCollection' as const, features: [] };
+      m.addSource('paths', { type: 'geojson', data: empty });
+      m.addSource('cursor', { type: 'geojson', data: empty });
+      m.addLayer({
+        id: 'context', type: 'line', source: 'paths', filter: ['!', ['get', 'active']],
+        paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.35 },
+      });
+      m.addLayer({
+        id: 'active', type: 'line', source: 'paths', filter: ['get', 'active'],
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 },
+      });
+      m.addLayer({
+        id: 'cursor', type: 'circle', source: 'cursor',
+        paint: { 'circle-color': ['get', 'color'], 'circle-radius': 6, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },
+      });
+      setReady((n) => n + 1);
+    });
+    m.on('mousemove', (e) => {
+      const { visible, range } = live.current;
+      let best: { time: number; pixels: number } | null = null;
+      for (const t of visible) {
+        const near = momentNear(t, [e.lngLat.lng, e.lngLat.lat], range[0], range[1]);
+        if (!near) continue;
+        const p = m.project(near.at);
+        const pixels = Math.hypot(p.x - e.point.x, p.y - e.point.y);
+        if (!best || pixels < best.pixels) best = { time: near.time, pixels };
+      }
+      setCursorTime(best && best.pixels < 24 ? best.time : null, 'map');
+    });
+    m.on('mouseout', () => setCursorTime(null, 'map'));
+    const stop = onCursorTime((time) => {
+      const { visible, theme } = live.current;
+      m.getSource<GeoJSONSource>('cursor')?.setData({
+        type: 'FeatureCollection',
+        features: time === null ? [] : visible.flatMap((t) => {
+          const at = positionAt(t, time);
+          return at ? [{ type: 'Feature' as const, properties: { color: color(t.slot, theme) }, geometry: { type: 'Point' as const, coordinates: at } }] : [];
+        }),
+      });
+    });
+    return () => { stop(); m.remove(); map.current = undefined; };
+  }, []);
+
+  const firstStyle = useRef(true);
+  useEffect(() => {
+    if (firstStyle.current) { firstStyle.current = false; return; }
+    setProblem('');
+    map.current?.setStyle(baseStyle(base, theme), { diff: false });
+  }, [base, theme]);
+
+  useEffect(() => {
+    const source = map.current?.getSource<GeoJSONSource>('paths');
+    if (!ready || !source) return;
+    source.setData({
+      type: 'FeatureCollection',
+      features: visible.flatMap((t) => [
+        { active: false, lines: pathWithin(t, bounds[0], bounds[1]) },
+        { active: true, lines: pathWithin(t, from, to) },
+      ].map(({ active, lines }) => ({
+        type: 'Feature' as const, properties: { color: color(t.slot, theme), active },
+        geometry: { type: 'MultiLineString' as const, coordinates: lines },
+      }))),
+    });
+  }, [tracks, from, to, bounds, theme, ready]);
+
+  // Follow the charts: frame whatever section is selected.
+  const members = tracks.map((t) => t.id).join();
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const box = new LngLatBounds();
+    for (const t of live.current.visible) for (const line of pathWithin(t, from, to)) for (const p of line) box.extend(p);
+    if (!box.isEmpty()) m.fitBounds(box, { padding: 36, maxZoom: 18, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400 });
+  }, [from, to, members]);
+
+  return (
+    <section className="card map" aria-label="GPS map">
+      <header>
+        <h2>GPS tracks</h2>
+        <label className="muted">Background{' '}
+          <select value={base} onChange={(e) => setBase(e.target.value as Base)}>
+            <option value="none">None</option>
+            <option value="streets">Streets</option>
+            {SATELLITE && <option value="satellite">Satellite</option>}
+          </select>
+        </label>
+      </header>
+      <ul className="legend">
+        {tracks.map((t) => (
+          <li key={t.id}>
+            <button aria-pressed={!t.hidden.includes('map')} onClick={() => onToggle(t.id)}>
+              <Swatch slot={t.slot} theme={theme} /><span className="legend-name">{t.name}</span>
+              {t.hidden.includes('map') && <strong>hidden</strong>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div ref={host} className="map-view" />
+      {problem && <p className="muted note" role="status">{problem}</p>}
+      {base !== 'none' && <p className="muted note">The map provider can see which area you are viewing. Your files are not sent.</p>}
+    </section>
+  );
+}

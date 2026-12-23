@@ -37,7 +37,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .workspace { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; padding: 16px 20px; align-items: start; }
 aside { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 12px; }
 .tracks, .charts { display: grid; gap: 12px; }
-aside, .tracks, .charts, .track { grid-template-columns: minmax(0, 1fr); }
+aside, .tracks, .charts, .track, .stack, .overlay { grid-template-columns: minmax(0, 1fr); }
 .track { display: grid; gap: 9px; padding: 12px; }
 .track-name { display: flex; align-items: center; gap: 8px; }
 .track-name input { flex: 1; min-width: 0; font-weight: 600; background: none; border: 1px solid transparent; border-radius: 6px; padding: 3px 5px; text-overflow: ellipsis; }
@@ -73,6 +73,26 @@ th, td { text-align: right; padding: 8px 10px; border-top: 1px solid var(--line)
 thead th { border: 0; font-size: 13px; }
 thead small { display: block; font-weight: 400; color: var(--muted); }
 th:first-child { text-align: left; font-weight: 500; }
+
+.stack, .overlay { display: grid; gap: 12px; align-items: start; }
+.map-view { height: 320px; border-radius: 8px; overflow: hidden; color: #191919; }
+.map header select, .pickers select { color: var(--ink); max-width: 260px; }
+.note { margin-top: 8px; }
+.chart .note { margin: 0 0 6px; }
+.axis-note { text-align: center; }
+.readout { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.readout strong { color: var(--ink); }
+.pickers { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0; }
+.pickers label, .check { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.check input { accent-color: var(--accent); }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 14px; color: var(--muted); font-weight: 600; }
+.tabs button[aria-current] { color: var(--ink); border-color: var(--accent); }
+@media (min-width: 1500px) {
+  .with-map { grid-template-columns: minmax(0, 1fr) 420px; }
+  .with-map .map { order: 2; position: sticky; top: 70px; }
+  .with-map .map-view { height: 60vh; }
+}
 
 @media (max-width: 860px) {
   .workspace { grid-template-columns: minmax(0, 1fr); padding: 12px; }

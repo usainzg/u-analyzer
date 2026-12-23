@@ -9,7 +9,7 @@ import type { Track } from '../src/lib/types';
 
 const T0 = Date.UTC(2026, 0, 1, 10) / 1000;
 const track = (time: number[], power: (number | null)[], extra: Partial<Track> = {}): Track => ({
-  id: 'x', fileName: 'x', name: 'x', slot: 0, offset: 0, hidden: [], format: 'FIT', device: null, sport: null,
+  id: 'x', fileName: 'x', name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, format: 'FIT', device: null, sport: null,
   time, channels: { power }, positions: time.map(() => null), ...extra,
 });
 
@@ -42,6 +42,12 @@ describe('file formats', () => {
   });
   it('doubles one-leg running cadence', () => {
     expect(parseFit(fit('running', [{ cadence: 85 }, { cadence: 86 }])).channels.cadence).toEqual([170, 172]);
+  });
+  it('splits power by leg only when the file says which leg', () => {
+    const r = parseFit(fit('cycling', [176, 128, 50].map((leftRightBalance) => ({ power: 200, leftRightBalance }))));
+    expect(r.channels.powerLeft![0]).toBeCloseTo(104);
+    expect(r.channels.powerRight).toEqual([96, 0, null]);
+    expect(r.channels.powerLeft!.slice(1)).toEqual([200, null]);
   });
   it('rejects damaged FIT', () => {
     expect(() => parseFit(new ArrayBuffer(30))).toThrow();
