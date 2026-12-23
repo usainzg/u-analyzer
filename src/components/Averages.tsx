@@ -8,6 +8,7 @@ import { AccuracyByBattery } from './AccuracyByBattery';
 const NOTES: Record<Exclude<Group, 'gps'>, string> = {
   elevation: 'Drift needs places you passed twice, and height error needs a known route with elevation.',
   heart: 'Each workout needs a heart rate reference, chosen in its Heart rate tab. Devices recording a paired strap are left out.',
+  pace: 'Jitter needs only the device itself. The rest needs a pace reference, chosen in each workout\'s Pace tab. Different references are not equally good, so compare devices worn together.',
   battery: 'Type the levels in a workout\'s Battery tab when its files have none.',
 };
 

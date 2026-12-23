@@ -3,6 +3,7 @@ import { batteryResult, type BatteryResult } from './battery';
 import { elevationResult, revisits, sharedSpan, type ElevationResult } from './elevation';
 import { hasGps, type LatLon } from './gps';
 import { heartReference, heartResult, heartSensor, type HeartResult } from './heart';
+import { paceReference, paceResult, speedSensor, type PaceResult } from './pace';
 import type { GpsScore } from './gpsScore';
 import { remember } from './remember';
 import type { Route } from './route';
@@ -13,7 +14,7 @@ import type { Track } from './types';
 import { marksOf } from './usage';
 
 /** Raise this whenever a calculation changes: saved workouts are then worked out again. */
-export const RESULTS_VERSION = 3;
+export const RESULTS_VERSION = 4;
 
 /** Everything measured about one device in one workout. A part is null when it could not be measured. */
 export interface DeviceResult extends Score {
@@ -25,13 +26,14 @@ export interface DeviceResult extends Score {
   gps?: GpsScore | null;
   elevation: ElevationResult | null;
   heart: HeartResult | null;
+  pace?: PaceResult | null;
   battery: BatteryResult | null;
   /** What was switched on, which changes how long a battery lasts. */
   usage?: string[];
   wear?: Wear | null;
 }
 
-export interface Setup { route: Route | null; sections: Section[]; lapLine: LatLon | null; heartSlot: number | null }
+export interface Setup { route: Route | null; sections: Section[]; lapLine: LatLon | null; heartSlot: number | null; speedSlot: number | null }
 
 const middle = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)] : null);
 
@@ -76,16 +78,29 @@ export function measureHeart(tracks: Track[], slot: number | null): { reference:
   };
 }
 
+export function measurePace(tracks: Track[], slot: number | null): { reference: Track | null; results: Map<Track, PaceResult> } {
+  const reference = paceReference(tracks, slot);
+  return {
+    reference,
+    results: new Map(tracks.filter((t) => t.channels.speed).flatMap((t) => {
+      const found = remember(t.positions, 'pace', [t.channels.speed, t.offset, reference?.positions, reference?.offset], () => paceResult(t, reference));
+      return found ? [[t, found] as const] : [];
+    })),
+  };
+}
+
 export function measureWorkout(tracks: Track[], setup: Setup): DeviceResult[] {
   const gps = measureGps(tracks, setup);
   const elevation = measureElevation(tracks, setup.route);
   const heart = measureHeart(tracks, setup.heartSlot).results;
+  const pace = measurePace(tracks, setup.speedSlot).results;
   return tracks.map((track, file) => ({
     ...gps[file],
     firmware: track.firmware ?? null,
     elevation: elevation.get(track) ?? null,
     // A paired strap's result belongs to the strap, not to the device that recorded it.
     heart: heartSensor(track) ? null : heart.get(track) ?? null,
+    pace: speedSensor(track) ? null : pace.get(track) ?? null,
     battery: batteryResult(track),
     usage: marksOf(track),
     wear: track.wear ?? null,

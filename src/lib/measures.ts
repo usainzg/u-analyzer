@@ -1,7 +1,7 @@
 import type { DeviceResult } from './results';
 
-export type Group = 'gps' | 'elevation' | 'heart' | 'battery';
-export const GROUPS: Record<Group, string> = { gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', battery: 'Battery' };
+export type Group = 'gps' | 'elevation' | 'heart' | 'pace' | 'battery';
+export const GROUPS: Record<Group, string> = { gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', pace: 'Pace', battery: 'Battery' };
 
 export interface Measure {
   key: string;
@@ -30,6 +30,10 @@ export const MEASURES: Measure[] = [
   { key: 'heart', group: 'heart', label: 'Typical error', hint: 'bpm', unit: 'bpm', digits: 1, of: (r) => r.heart?.error ?? null },
   { key: 'heartSteady', group: 'heart', label: 'Steady effort', hint: 'error, bpm', unit: 'bpm', digits: 1, of: (r) => r.heart?.steady ?? null },
   { key: 'heartChanging', group: 'heart', label: 'Changing effort', hint: 'error, bpm', unit: 'bpm', digits: 1, of: (r) => r.heart?.changing ?? null },
+  { key: 'paceError', group: 'pace', label: 'Typical error', hint: '% of speed', unit: '%', digits: 1, of: (r) => r.pace?.against?.error ?? null },
+  { key: 'jitter', group: 'pace', label: 'Jitter', hint: '% of speed', unit: '%', digits: 1, of: (r) => r.pace?.jitter ?? null },
+  { key: 'paceDelay', group: 'pace', label: 'Delay', hint: 'late or early, s', unit: 's', digits: 1, of: (r) => (r.pace?.against?.delay == null ? null : Math.abs(r.pace.against.delay)) },
+  { key: 'stops', group: 'pace', label: 'False stops', hint: 'seconds per hour', unit: 's/h', digits: 0, of: (r) => (r.pace?.against ? r.pace.against.stops.seconds / r.pace.against.hours : null) },
   { key: 'battery', group: 'battery', label: 'Battery use', hint: '% per hour', unit: '%/h', digits: 1, of: (r) => r.battery?.perHour ?? null },
 ];
 
