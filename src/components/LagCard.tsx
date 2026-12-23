@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { signedValue } from '../lib/format';
 import { gpsLag, judge, responseLag, type Lag, type LagMetric, type Verdict } from '../lib/lag';
+import { remember } from '../lib/remember';
 import { CHANNEL_INFO, CHANNELS, type Track } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
@@ -27,7 +28,9 @@ export function LagCard({ reference, others, view, onShift }: Props) {
   const [from, to] = view.range;
   const rows = useMemo(() => others.map((track) => {
     const lags: Partial<Record<LagMetric, Lag | null>> = {};
-    for (const m of METRICS) lags[m] = m === 'position' ? gpsLag(track, reference) : responseLag(track, reference, m, [from, to]);
+    for (const m of METRICS) lags[m] = m === 'position'
+      ? remember(track.positions, 'gps delay', [track.offset, reference.positions, reference.offset], () => gpsLag(track, reference))
+      : remember(track.positions, `${m} delay`, [track.channels[m], track.offset, reference.channels[m], reference.offset, from, to], () => responseLag(track, reference, m, [from, to]));
     return { track, lags, verdict: judge(lags) };
   }), [others, reference, from, to]);
   const metrics = METRICS.filter((m) => rows.some((r) => r.lags[m]));

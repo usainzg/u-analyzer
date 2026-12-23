@@ -1,8 +1,9 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { clock, duration, signedValue } from '../lib/format';
 import { deviation, gpsStats, worstSpots, MIN_FIXES, type LatLon } from '../lib/gps';
 import { gpsScore, otherDays, type Weights } from '../lib/gpsScore';
 import { gpsLag } from '../lib/lag';
+import { remember } from '../lib/remember';
 import { measureGps } from '../lib/results';
 import { dayVariation, lapsOf } from '../lib/routeResult';
 import type { Place } from '../lib/places';
@@ -21,8 +22,8 @@ import { ScoreCard } from './ScoreCard';
 import { RouteTools } from './RouteTools';
 import { Surroundings } from './Surroundings';
 import { Swatch } from './Swatch';
+import { TrackMap } from './LazyMap';
 
-const TrackMap = lazy(() => import('./TrackMap'));
 const LIMITS = [5, 10, 20, 50];
 const SHOWN = 8;
 
@@ -65,10 +66,10 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
   const others = useMemo(() => tracks.filter((t) => t !== reference), [tracks, reference]);
   const [from, to] = view.range;
 
-  const errors = useMemo(() => new Map<Track, Values>(others.map((t) => [t, known ? follow(known, t).map((m) => m && m.distance) : deviation(reference!, t)])),
+  const errors = useMemo(() => new Map<Track, Values>(others.map((t) => [t, known ? follow(known, t).map((m) => m && m.distance) : remember(t.positions, 'deviation', [t.offset, reference!.positions, reference!.offset], () => deviation(reference!, t))])),
     // Renaming the route changes nothing about the errors.
     [others, reference, points]);
-  const lags = useMemo(() => new Map(others.map((t) => [t, reference && gpsLag(t, reference)])), [others, reference]);
+  const lags = useMemo(() => new Map(others.map((t) => [t, reference && remember(t.positions, 'gps delay', [t.offset, reference.positions, reference.offset], () => gpsLag(t, reference))])), [others, reference]);
   const data = useMemo(() => alignedData(others, (t) => errors.get(t)!, view.smoothing), [others, errors, view.smoothing]);
   const rows = useMemo(
     () => others.map((track) => ({ track, stats: gpsStats(reference, track, errors.get(track)!, [from, to]) })),

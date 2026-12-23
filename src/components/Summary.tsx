@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { unit, value } from '../lib/format';
 import type { Theme } from '../lib/palette';
 import { CHANNEL_INFO, type Channel, type Track } from '../lib/types';
@@ -18,6 +19,9 @@ function stats(track: Track, channel: Channel, [from, to]: Range) {
 }
 
 export function Summary({ tracks, channels, range, zoomed, pace, theme }: Props) {
+  const [from, to] = range, shown = channels.join();
+  // The rest of the page changes with every letter typed; these numbers do not.
+  const rows = useMemo(() => tracks.map((t) => channels.map((c) => stats(t, c, [from, to]))), [tracks, shown, from, to]);
   return (
     <section className="card">
       <header><h2>Summary <small>{zoomed ? 'selected section' : 'whole workout'}, unsmoothed</small></h2></header>
@@ -29,11 +33,11 @@ export function Summary({ tracks, channels, range, zoomed, pace, theme }: Props)
             ))}</tr>
           </thead>
           <tbody>
-            {tracks.map((t) => (
+            {tracks.map((t, row) => (
               <tr key={t.id}>
                 <th scope="row"><Swatch slot={t.slot} theme={theme} /> {t.name}</th>
-                {channels.map((c) => {
-                  const s = stats(t, c, range);
+                {channels.map((c, column) => {
+                  const s = rows[row][column];
                   return <td key={c}>{!s ? '–' : c === 'distance' ? value(c, s.covered, pace) : `${value(c, s.avg, pace)} / ${value(c, s.max, pace)}`}</td>;
                 })}
               </tr>

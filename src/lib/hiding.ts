@@ -1,3 +1,5 @@
+import type { Feature, FeatureCollection } from 'geojson';
+import type { StyleSpecification } from 'maplibre-gl';
 import { projector, type LatLon } from './gps';
 import type { Route } from './route';
 import type { Track } from './types';
@@ -91,6 +93,31 @@ export function cutLines(lines: LonLat[][], areas: Area[]): LonLat[][] {
   const circles = areas.map((a) => ({ at: project(a.at), radius: a.radius }));
   return outside(lines.map((l) => dense(l.map(([lon, lat]) => project([lat, lon])))), circles)
     .map((l) => l.map(([x, y]): LonLat => [lon0 + (x * METRE) / k, lat0 + y * METRE]));
+}
+
+/**
+ * A picture's map data with the hidden areas cut out of every line in it. All sources are treated alike, so a new
+ * layer cannot give away what the others hide. Loose points are left out.
+ */
+export function cutSources(all: StyleSpecification['sources'], areas: Area[]): { sources: StyleSpecification['sources']; tracks: LonLat[][] } {
+  const sources = { ...all }, tracks: LonLat[][] = [];
+  for (const [id, source] of Object.entries(all)) {
+    if (source.type !== 'geojson' || typeof source.data === 'string') continue;
+    const data = source.data as FeatureCollection;
+    sources[id] = {
+      ...source, data: {
+        ...data, features: data.features.flatMap((f): Feature[] => {
+          const { geometry: g } = f;
+          const lines = g.type === 'MultiLineString' ? g.coordinates : g.type === 'LineString' ? [g.coordinates] : [];
+          if (!lines.length) return [];
+          const cut = cutLines(lines as LonLat[][], areas);
+          if (id !== 'route') for (const l of cut) tracks.push(l);
+          return [{ ...f, geometry: { type: 'MultiLineString', coordinates: cut } }];
+        }),
+      },
+    };
+  }
+  return { sources, tracks };
 }
 
 export type Box = [west: number, south: number, east: number, north: number];
