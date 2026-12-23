@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Accuracy } from './components/Accuracy';
+import { ApartNotice } from './components/ApartNotice';
 import { Battery } from './components/Battery';
 import { ChannelChart, type View } from './components/ChannelChart';
 import type { Range } from './components/Chart';
@@ -48,6 +49,10 @@ type Tab = keyof typeof TABS;
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 const message = (e: unknown) => (e instanceof Error ? e.message : 'could not be read.');
+
+/** Files are often named after the workout; the tables read better with the device. Names that mention it are left alone. */
+const deviceName = (t: Track, all: Track[]) =>
+  t.device && !t.name.toLowerCase().includes(t.device.toLowerCase()) ? unlike(t.device, all.filter((x) => x !== t).map((x) => x.name)) : undefined;
 
 const pairKey = (a: Track, b: Track) => `${a.id}>${b.id}`;
 
@@ -427,7 +432,7 @@ export function App() {
             <ul className="tracks">
               {tracks.map((t, i) => (
                 <TrackPanel key={t.id} track={t} isFirst={i === 0} theme={theme} suggestion={suggestionFor(t)}
-                  onChange={(change) => patch(t.id, change)} onRemove={tracks.length > 1 ? () => remove(t.id) : undefined}
+                  suggested={deviceName(t, tracks)} onChange={(change) => patch(t.id, change)} onRemove={tracks.length > 1 ? () => remove(t.id) : undefined}
                   sensorNames={sensorNames} onNameSensor={nameSensor} />
               ))}
             </ul>
@@ -472,6 +477,7 @@ export function App() {
               </div>
             </div>
             {messages}
+            <ApartNotice tracks={tracks} onOffsets={(o) => { setTracks((all) => all.map((t) => (o.has(t.id) ? { ...t, offset: o.get(t.id)! } : t))); setZoom(null); }} />
             <p className="muted hint">Drag across a chart to zoom, double-click to show all. Click a device name to hide it from that chart.</p>
             {current === 'elevation' ? (
               <Elevation tracks={tracks} route={route} view={view} onToggle={(id) => toggle(id, 'elevation')} />

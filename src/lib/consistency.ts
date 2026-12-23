@@ -1,5 +1,6 @@
 import { hasGps, summarise, type ErrorSummary } from './gps';
 import { apart, quantileOf } from './laps';
+import { remember } from './remember';
 import { routeDeviation, type Route } from './route';
 import type { Track } from './types';
 
@@ -7,11 +8,12 @@ import type { Track } from './types';
 export const MAX_DAYS = 8;
 
 /** The same path gives the same key, whatever the route is called. */
-export function routeKey({ points }: Route): string {
+export const routeKey = ({ points }: Route): string => remember(points, 'key', [], () => {
   let hash = 2166136261;
-  for (const c of points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join(';')) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  const text = points.map((p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`).join(';');
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
   return `${points.length}-${(hash >>> 0).toString(36)}`;
-}
+});
 
 export interface DayResult {
   track: Track;

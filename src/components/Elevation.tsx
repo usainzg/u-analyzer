@@ -8,6 +8,7 @@ import type { Track } from '../lib/types';
 import { ChannelChart, type View } from './ChannelChart';
 import { Chart } from './Chart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 export function Elevation({ tracks, route, view, onToggle }: { tracks: Track[]; route: Route | null; view: View; onToggle: (id: string) => void }) {
   const results = useMemo(() => measureElevation(tracks, route), [tracks, route]);
@@ -22,7 +23,7 @@ export function Elevation({ tracks, route, view, onToggle }: { tracks: Track[]; 
   return <>
     <section className="card">
       <header><h2>Elevation results <small>the time all devices share</small></h2></header>
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr>
@@ -49,7 +50,7 @@ export function Elevation({ tracks, route, view, onToggle }: { tracks: Track[]; 
             })}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
       <p className="muted note">
         Climb and descent are recalculated the same way for every device, ignoring changes under 3 m, so they can differ from what the
         device showed. Drift is how much the height changes when you pass the same place again, so it needs laps or an out-and-back with GPS.

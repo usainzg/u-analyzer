@@ -2,6 +2,7 @@ import { DEFAULT_WEIGHTS, PART_INFO, PART_KEYS, type GpsScore, type Weights } fr
 import type { Theme } from '../lib/palette';
 import type { Track } from '../lib/types';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 export function WeightEditor({ weights, onWeights }: { weights: Weights; onWeights: (w: Weights) => void }) {
   const total = PART_KEYS.reduce((n, k) => n + weights[k], 0);
@@ -45,7 +46,7 @@ export function ScoreCard({ rows, weights, onWeights, theme }: Props) {
   return (
     <section className="card">
       <header><h2>GPS score <small>whole workout, out of 100</small></h2></header>
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr>
@@ -68,7 +69,7 @@ export function ScoreCard({ rows, weights, onWeights, theme }: Props) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
       <p className="muted note">
         {sorted.some((r) => r.score?.missing.includes('consistency')) && 'Consistency needs repeated laps, or this device and mode on the same route on another day. '}
         A few points either way mean little. {claims && 'The device\'s own claim is shown for interest and does not count, because makers work it out differently.'}

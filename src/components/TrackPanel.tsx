@@ -13,11 +13,13 @@ interface Props {
   onChange: (patch: Partial<Track>) => void;
   /** Missing for the last recording: a workout needs at least one. */
   onRemove?: () => void;
+  /** The name its own device suggests, when that differs from the one in use. */
+  suggested?: string;
   sensorNames: SensorNames;
   onNameSensor: (key: string, name: string) => void;
 }
 
-export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemove, sensorNames, onNameSensor }: Props) {
+export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemove, suggested, sensorNames, onNameSensor }: Props) {
   const start = track.time[0];
   const length = track.time[track.time.length - 1] - start;
   const setOffset = (n: number) => Number.isFinite(n) && onChange({ offset: Math.round(n) });
@@ -32,6 +34,7 @@ export function TrackPanel({ track, isFirst, theme, suggestion, onChange, onRemo
         {[track.format, track.device, track.firmware && `software ${track.firmware}`].filter(Boolean).join(' · ')}<br />
         {day(start)}, {clock(start)} · {duration(length)}
       </p>
+      {suggested && <button className="link rename" onClick={() => onChange({ name: suggested })}>Name it “{suggested}”</button>}
       <div className="offset">
         <label htmlFor={`offset-${track.id}`}>Shift</label>
         <input type="range" min={-60} max={60} value={Math.max(-60, Math.min(60, track.offset))}

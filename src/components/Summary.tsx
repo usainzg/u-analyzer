@@ -4,6 +4,7 @@ import type { Theme } from '../lib/palette';
 import { CHANNEL_INFO, type Channel, type Track } from '../lib/types';
 import type { Range } from './Chart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 interface Props { tracks: Track[]; channels: Channel[]; range: Range; zoomed: boolean; pace: boolean; theme: Theme }
 
@@ -25,7 +26,7 @@ export function Summary({ tracks, channels, range, zoomed, pace, theme }: Props)
   return (
     <section className="card">
       <header><h2>Summary <small>{zoomed ? 'selected section' : 'whole workout'}, unsmoothed</small></h2></header>
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr><th scope="col">Device</th>{channels.map((c) => (
@@ -44,7 +45,7 @@ export function Summary({ tracks, channels, range, zoomed, pace, theme }: Props)
             ))}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
     </section>
   );
 }

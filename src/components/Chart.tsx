@@ -82,7 +82,7 @@ export function Chart(props: Props) {
           splits: (self, _i, min, max) => {
             if (!isTime) return DURATIONS.map(Math.log10).filter((v) => v >= min && v <= max);
             const wanted = (max - min) / Math.max(2, self.width / 100);
-            const step = STEPS.find((s) => s >= wanted) ?? STEPS[STEPS.length - 1];
+            const step = STEPS.find((s) => s >= wanted) ?? Math.ceil(wanted / 86400) * 86400;
             const base = live.current.elapsed ? live.current.origin : 0;
             const out: number[] = [];
             for (let t = base + Math.ceil((min - base) / step) * step; t <= max; t += step) out.push(t);

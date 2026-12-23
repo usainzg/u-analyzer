@@ -6,6 +6,7 @@ import { addSection, KINDS, score, SURROUNDINGS, unmarked, type Section } from '
 import type { Track, Values } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 interface Props {
   tracks: Track[];
@@ -44,7 +45,7 @@ export function Surroundings({ tracks, errors, sections, view, zoomed, bounds, o
         ))}
       </div>
       {sections.length > 0 && <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead>
               <tr>
@@ -66,7 +67,7 @@ export function Surroundings({ tracks, errors, sections, view, zoomed, bounds, o
               ))}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
         <p className="muted note">Typical distance from the reference, over all stretches of each kind together.</p>
         <ul className="sections">
           {sections.map((s) => (

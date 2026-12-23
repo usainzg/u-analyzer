@@ -4,6 +4,7 @@ import { duel, sidesOf, ENOUGH, type Duel, type Side, type Workout } from '../li
 import { signedValue } from '../lib/format';
 import { Balance } from './PlanTest';
 import { GROUPS, MEASURES, show, type Group } from '../lib/measures';
+import { ResultTable } from './ResultTable';
 
 const sideName = (s: Side) => (s.mode === null ? s.model : `${s.model}, ${s.mode || 'mode not set'}`);
 
@@ -42,7 +43,7 @@ export function HeadToHead({ workouts }: { workouts: Workout[] }) {
         </label>
       </div>
       {rows.length === 0 ? <p>These two share no workout, and no known route, that measures the same thing.</p> : <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead>
               <tr>
@@ -70,7 +71,7 @@ export function HeadToHead({ workouts }: { workouts: Workout[] }) {
               })}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
         {f && <Balance f={f} a={nameA} b={nameB} />}
         <p className="muted note">
           Averages cover only what both have in common. "Clear" needs at least {ENOUGH} comparisons and a range that leaves out zero. With this many

@@ -23,6 +23,7 @@ import { RouteTools } from './RouteTools';
 import { Surroundings } from './Surroundings';
 import { Swatch } from './Swatch';
 import { TrackMap } from './LazyMap';
+import { ResultTable } from './ResultTable';
 
 const LIMITS = [5, 10, 20, 50];
 const SHOWN = 8;
@@ -122,7 +123,7 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
               </select>
             </label>
           </div>
-          <div className="scroll">
+          <ResultTable>
             <table>
               <thead>
                 <tr>
@@ -156,7 +157,7 @@ export function GpsAccuracy({ tracks, view, bounds, zoomed, onToggleMap, route, 
                 })}
               </tbody>
             </table>
-          </div>
+          </ResultTable>
           <p className="muted note">
             Measured sideways to the reference path, so a delay does not count as a position error.{' '}
             {known

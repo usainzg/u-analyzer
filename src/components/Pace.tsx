@@ -9,6 +9,7 @@ import type { Track } from '../lib/types';
 import { ChannelChart, type View } from './ChannelChart';
 import { Chart } from './Chart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 interface Props {
   tracks: Track[]; view: View; onToggle: (id: string) => void;
@@ -42,7 +43,7 @@ export function Pace({ tracks, view, onToggle, slot, onSlot }: Props) {
           </select>
         </label>
       </div>
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr>
@@ -71,7 +72,7 @@ export function Pace({ tracks, view, onToggle, slot, onSlot }: Props) {
             })}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
       {view.pace && speed !== null && <p className="note">At your average moving pace of {value('speed', speed, true)} min/km, 1% is about {(36 / speed).toFixed(1)} s per kilometre.</p>}
       {reference && speedSensor(reference) === null && others.length > 0 && <p className="muted note">The reference has errors of its own, so these numbers show disagreement unless you know it was right.</p>}
       {foot.length > 0 && <p className="muted note">{foot.map(named).join(', ')} had a foot sensor, which may have supplied its {word} instead of GPS.</p>}

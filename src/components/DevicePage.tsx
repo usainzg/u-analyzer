@@ -4,6 +4,7 @@ import { day, signedValue } from '../lib/format';
 import { GROUPS, MEASURES, show, type Measure } from '../lib/measures';
 import { KINDS, SURROUNDINGS } from '../lib/sections';
 import { ticks } from './AccuracyByBattery';
+import { ResultTable } from './ResultTable';
 
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 const fullName = (m: Measure) => (m.label.startsWith(GROUPS[m.group]) ? m.label : `${GROUPS[m.group]}: ${m.label.toLowerCase()}`);
@@ -70,7 +71,7 @@ export function DevicePage({ workouts, model, onModel }: { workouts: Workout[]; 
         </label>
       </div>
       {!chosen ? <p>Nothing has been measured for this device yet. GPS needs a known route, heart rate a reference, and battery its levels.</p> : <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead>
               <tr>
@@ -97,16 +98,16 @@ export function DevicePage({ workouts, model, onModel }: { workouts: Workout[]; 
               })}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
 
         {surroundings.length > 0 && <>
           <h3>By surroundings</h3>
-          <div className="scroll">
+          <ResultTable>
             <table>
               <thead><tr><th scope="col">Surroundings</th><th scope="col">Typical error<small>m</small></th><th scope="col">95% within<small>m</small></th><th scope="col">Results</th></tr></thead>
               <tbody>{surroundings.map((s) => <tr key={s.kind}><th scope="row">{SURROUNDINGS[s.kind]}</th><td>{s.median.toFixed(1)}</td><td>{s.p95.toFixed(1)}</td><td>{s.count}</td></tr>)}</tbody>
             </table>
-          </div>
+          </ResultTable>
         </>}
 
         <h3>Over time</h3>
@@ -117,12 +118,12 @@ export function DevicePage({ workouts, model, onModel }: { workouts: Workout[]; 
         </div>
         <figure className="scatter trend"><Trend moments={moments} measure={chosen.m} /></figure>
         {steps.length > 1 ? <>
-          <div className="scroll">
+          <ResultTable>
             <table>
               <thead><tr><th scope="col">Software</th><th scope="col">First workout</th><th scope="col">Average</th><th scope="col">Workouts</th></tr></thead>
               <tbody>{steps.map((v) => <tr key={v.from}><th scope="row">{v.firmware ?? 'Not in the file'}</th><td>{day(v.from)}</td><td>{show(chosen.m, v.average)}</td><td>{v.moments.length}</td></tr>)}</tbody>
             </table>
-          </div>
+          </ResultTable>
           <p className="muted note">Routes, weather and modes also change between workouts, so repeat the same route before crediting an update.</p>
         </> : <p className="muted note">{steps[0]?.firmware ? `All on software ${steps[0].firmware}.` : 'These files do not say which software the device ran.'} Updates will be marked on the chart.</p>}
       </>}

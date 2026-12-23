@@ -9,6 +9,7 @@ import type { View } from './ChannelChart';
 import { Chart } from './Chart';
 import { LagCard } from './LagCard';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 const POWER: Channel[] = ['power', 'powerLeft', 'powerRight'];
 
@@ -79,7 +80,7 @@ export function Accuracy({ tracks, view, zoomed, onShift }: {
             </select>
           </label>
         </div>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead>
               <tr>
@@ -108,7 +109,7 @@ export function Accuracy({ tracks, view, zoomed, onShift }: {
               ))}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
         <p className="muted note">These numbers show how closely devices agree with the one you chose, not which is right. Pick the one you trust most, and correct time shifts first.</p>
       </section>
 

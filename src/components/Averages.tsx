@@ -4,6 +4,7 @@ import { averages, MEASURES, show, type Group } from '../lib/measures';
 import type { DeviceResult } from '../lib/results';
 import { markCosts } from '../lib/usage';
 import { AccuracyByBattery } from './AccuracyByBattery';
+import { ResultTable } from './ResultTable';
 
 const NOTES: Record<Exclude<Group, 'gps'>, string> = {
   elevation: 'Drift needs places you passed twice, and height error needs a known route with elevation.',
@@ -20,7 +21,7 @@ export function Averages({ workouts, group, onDevice }: { workouts: DeviceResult
   const costs = useMemo(() => (withMode ? markCosts(workouts) : []), [workouts, withMode]);
   return <>
     {rows.length === 0 ? <p>No results yet.</p> : (
-      <div className="scroll">
+      <ResultTable>
         <table>
           <thead>
             <tr>
@@ -46,13 +47,13 @@ export function Averages({ workouts, group, onDevice }: { workouts: DeviceResult
             })}
           </tbody>
         </table>
-      </div>
+      </ResultTable>
     )}
     <p className="muted note">Every workout counts the same. {NOTES[group]}</p>
     {group === 'battery' && <>
       <h3>What drains the battery</h3>
       {costs.length === 0 ? <p className="note muted">Mark what was on in each workout's Battery tab. A device appears here once it has workouts with and without the same thing, in the same GPS mode.</p> : <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead><tr><th scope="col">Device</th><th scope="col">GPS mode</th><th scope="col">What was on</th><th scope="col">With<small>% per hour</small></th><th scope="col">Without<small>% per hour</small></th><th scope="col">Difference<small>% per hour</small></th><th scope="col">Full battery<small>with / without, h</small></th><th scope="col">Workouts<small>with / without</small></th></tr></thead>
             <tbody>{costs.map((c) => (
@@ -64,7 +65,7 @@ export function Averages({ workouts, group, onDevice }: { workouts: DeviceResult
               </tr>
             ))}</tbody>
           </table>
-        </div>
+        </ResultTable>
         <p className="muted note">Things that are often on together cannot be told apart here. For a fair answer, change one thing at a time.</p>
       </>}
     </>}

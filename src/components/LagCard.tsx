@@ -5,6 +5,7 @@ import { remember } from '../lib/remember';
 import { CHANNEL_INFO, CHANNELS, type Track } from '../lib/types';
 import type { View } from './ChannelChart';
 import { Swatch } from './Swatch';
+import { ResultTable } from './ResultTable';
 
 const METRICS: LagMetric[] = ['position', ...CHANNELS.filter((c) => c !== 'distance' && c !== 'powerLeft' && c !== 'powerRight')];
 const label = (m: LagMetric) => (m === 'position' ? 'GPS position' : CHANNEL_INFO[m].label);
@@ -39,7 +40,7 @@ export function LagCard({ reference, others, view, onShift }: Props) {
     <section className="card">
       <header><h2>Delay behind the reference <small>seconds</small></h2></header>
       {metrics.length === 0 ? <p className="muted">There are not enough clear changes in effort or position here to measure a delay.</p> : <>
-        <div className="scroll">
+        <ResultTable>
           <table>
             <thead><tr><th scope="col">Device</th>{metrics.map((m) => <th scope="col" key={m}>{label(m)}</th>)}</tr></thead>
             <tbody>
@@ -54,7 +55,7 @@ export function LagCard({ reference, others, view, onShift }: Props) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ResultTable>
         <ul className="verdicts">
           {rows.filter((r) => metrics.some((m) => r.lags[m])).map(({ track, verdict }) => (
             <li key={track.id}>
