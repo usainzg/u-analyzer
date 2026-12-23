@@ -90,6 +90,7 @@ td small { display: block; font-weight: 400; }
 .report .title { width: min(340px, 100%); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 .report iframe { flex: 1; min-height: 200px; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #ffffff; }
 .plan { width: 100%; text-align: left; }
+.roads td .link { padding: 0; font-size: 13px; }
 .trend .change, .projected .change { stroke: var(--muted); stroke-dasharray: 4 4; }
 .scatter { margin: 16px 0 0; font-size: 14px; }
 .scatter svg { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 6px; }
