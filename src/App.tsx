@@ -9,6 +9,7 @@ import { GpsAccuracy } from './components/GpsAccuracy';
 import { HeartRate } from './components/HeartRate';
 import { Insights } from './components/Insights';
 import { Library } from './components/Library';
+import { Pace } from './components/Pace';
 import { PlanTest } from './components/PlanTest';
 import { Summary } from './components/Summary';
 import { TrackPanel } from './components/TrackPanel';
@@ -40,7 +41,7 @@ import { cleanMarksOf } from './lib/usage';
 // The map library is large, so load it only when a recording has GPS.
 const TrackMap = lazy(() => import('./components/TrackMap'));
 
-const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', battery: 'Battery', accuracy: 'Agreement', conditions: 'Conditions' } as const;
+const TABS = { overlay: 'Overlay', gps: 'GPS', elevation: 'Elevation', heart: 'Heart rate', pace: 'Pace', battery: 'Battery', accuracy: 'Agreement', conditions: 'Conditions' } as const;
 type Tab = keyof typeof TABS;
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
 const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -68,6 +69,7 @@ export function App() {
   const [sections, setSections] = useState<Section[]>([]);
   const [lapLine, setLapLine] = useState<LatLon | null>(null);
   const [heartSlot, setHeartSlot] = useState<number | null>(null);
+  const [speedSlot, setSpeedSlot] = useState<number | null>(null);
   const [notes, setNotes] = useState(NO_NOTES);
   const [planning, setPlanning] = useState(false);
   const [backedUp, setBackedUp] = useState(loadBackedUp);
@@ -99,6 +101,7 @@ export function App() {
     setSections(w.sections ?? []);
     setLapLine(w.lapLine ?? null);
     setHeartSlot(w.heartSlot ?? null);
+    setSpeedSlot(w.speedSlot ?? null);
     setNotes(w.notes ?? NO_NOTES);
     setIsSample(false);
     setZoom(null);
@@ -113,18 +116,18 @@ export function App() {
 
   const persist = useCallback(async () => {
     if (!stored.length || isSample) return;
-    const workout = toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, notes });
+    const workout = toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, speedSlot, notes });
     const now = `${workoutId} ${signature(workout)}`;
     if (now === inStorage.current) return;
     setSaveState('saving');
     try {
-      await saveWorkout({ ...workout, scores: measureWorkout(stored, { route, sections, lapLine, heartSlot }), measured: RESULTS_VERSION });
+      await saveWorkout({ ...workout, scores: measureWorkout(stored, { route, sections, lapLine, heartSlot, speedSlot }), measured: RESULTS_VERSION });
       inStorage.current = now;
       setSaveState('saved');
     } catch {
       setSaveState('failed');
     }
-  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections, lapLine, heartSlot, notes]);
+  }, [stored, isSample, workoutId, workoutName, smoothing, route, sections, lapLine, heartSlot, speedSlot, notes]);
   useEffect(() => {
     const timer = setTimeout(() => void persist(), 400);
     return () => clearTimeout(timer);
@@ -142,7 +145,7 @@ export function App() {
         const w = await loadWorkout(outdated.id);
         if (w) {
           const opened = await Promise.all(w.files.map((f) => readTrack(f.data, f.fileName, f.settings)));
-          scores = measureWorkout(opened, { route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null });
+          scores = measureWorkout(opened, { route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, speedSlot: w.speedSlot ?? null });
         }
       } catch { /* A file that cannot be read has no results; opening the workout says why. */ }
       try { await saveResults(outdated.id, outdated.savedAt, scores); } catch { /* Shown without saving. */ }
@@ -217,6 +220,7 @@ export function App() {
       setSections(sample ? sampleSections() : []);
       setLapLine(null);
       setHeartSlot(null);
+      setSpeedSlot(null);
       setNotes(NO_NOTES);
       setSmoothing(0);
       setPace(null);
@@ -328,7 +332,7 @@ export function App() {
   const exportCsv = () =>
     download(new Blob(['\uFEFF', toCsv(tracks, range, bounds[0])], { type: 'text/csv' }), `${safeFileName(workoutName)}.csv`);
   const exportWorkout = async () => {
-    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, notes }));
+    const packed = await packWorkout(toWorkout(workoutId, workoutName, smoothing, stored, { route, sections, lapLine, heartSlot, speedSlot, notes }));
     download(new Blob([packed], { type: 'application/json' }), `${safeFileName(workoutName)}.u-analyzer`);
   };
 
@@ -347,7 +351,7 @@ export function App() {
   };
   const unsaved = library.filter((w) => w.savedAt > (backedUp[w.id] ?? 0)).length;
   const available = (Object.keys(TABS) as Tab[]).filter((t) =>
-    t === 'gps' ? located.length > 0 : t === 'elevation' ? channels.includes('elevation') : t === 'heart' ? channels.includes('heartRate') : true);
+    t === 'gps' ? located.length > 0 : t === 'elevation' ? channels.includes('elevation') : t === 'heart' ? channels.includes('heartRate') : t === 'pace' ? channels.includes('speed') : true);
   const current = available.includes(tab) ? tab : 'overlay';
 
   const messages = problems.length > 0 && (
@@ -420,7 +424,7 @@ export function App() {
           </aside>
           <div className="charts">
             <nav className="tabs" aria-label="Views">
-              {available.map((t) => <button key={t} aria-current={current === t ? 'page' : undefined} onClick={() => setTab(t)}>{TABS[t]}</button>)}
+              {available.map((t) => <button key={t} aria-current={current === t ? 'page' : undefined} onClick={() => setTab(t)}>{t === 'pace' && !pace ? 'Speed' : TABS[t]}</button>)}
             </nav>
             <div className="toolbar" role="group" aria-label="Chart controls">
               <label>Time
@@ -454,6 +458,8 @@ export function App() {
               <Elevation tracks={tracks} route={route} view={view} onToggle={(id) => toggle(id, 'elevation')} />
             ) : current === 'heart' ? (
               <HeartRate tracks={tracks} view={view} onToggle={(id) => toggle(id, 'heartRate')} slot={heartSlot} onSlot={setHeartSlot} />
+            ) : current === 'pace' ? (
+              <Pace tracks={tracks} view={view} onToggle={(id) => toggle(id, 'speed')} slot={speedSlot} onSlot={setSpeedSlot} />
             ) : current === 'battery' ? (
               <Battery known={knownMarks} tracks={tracks} view={view} onChange={patch} />
             ) : current === 'conditions' ? (

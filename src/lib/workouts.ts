@@ -28,6 +28,8 @@ export interface Workout {
   measured?: number;
   /** Colour slot of the device chosen as heart rate reference. */
   heartSlot?: number | null;
+  /** The same for pace and speed. */
+  speedSlot?: number | null;
   /** How the test was done. */
   notes?: TestNotes;
 }
@@ -40,10 +42,10 @@ export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> 
 /** Original files are stored, not the parsed data, so later improvements to the readers apply to old workouts. */
 export function toWorkout(
   id: string, name: string, smoothing: number, tracks: Track[],
-  { route = null, sections = [], lapLine = null, heartSlot = null, notes = NO_NOTES }: Pick<Workout, 'route' | 'sections' | 'lapLine' | 'heartSlot' | 'notes'> = {},
+  { route = null, sections = [], lapLine = null, heartSlot = null, speedSlot = null, notes = NO_NOTES }: Pick<Workout, 'route' | 'sections' | 'lapLine' | 'heartSlot' | 'speedSlot' | 'notes'> = {},
 ): Workout {
   return {
-    id, name, smoothing, route, sections, lapLine, heartSlot, notes, savedAt: Date.now(),
+    id, name, smoothing, route, sections, lapLine, heartSlot, speedSlot, notes, savedAt: Date.now(),
     start: Math.min(...tracks.map((t) => t.time[0] + t.offset)),
     files: tracks.map((t) => ({
       fileName: t.fileName, data: t.source,
@@ -97,7 +99,7 @@ export async function saveResults(id: string, savedAt: number, scores: DeviceRes
 }
 /** Everything the user can change about a workout, to tell whether there is anything new to save. */
 export const signature = (w: Workout) => JSON.stringify([
-  w.name, w.smoothing, w.route ?? null, w.sections ?? [], w.lapLine ?? null, w.heartSlot ?? null, w.notes ?? NO_NOTES,
+  w.name, w.smoothing, w.route ?? null, w.sections ?? [], w.lapLine ?? null, w.heartSlot ?? null, w.speedSlot ?? null, w.notes ?? NO_NOTES,
   w.files.map((f) => [f.fileName, f.data.size, f.settings]),
 ]);
 export async function listWorkouts(): Promise<WorkoutSummary[]> {
@@ -123,7 +125,7 @@ export async function packWorkout(w: Workout): Promise<string> {
   const files = await Promise.all(w.files.map(async (f) => ({
     fileName: f.fileName, settings: f.settings, data: base64(new Uint8Array(await f.data.arrayBuffer())),
   })));
-  return JSON.stringify({ format: FORMAT, version: 1, id: w.id, savedAt: w.savedAt, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, notes: w.notes ?? NO_NOTES, files });
+  return JSON.stringify({ format: FORMAT, version: 1, id: w.id, savedAt: w.savedAt, name: w.name, start: w.start, smoothing: w.smoothing, route: w.route ?? null, sections: w.sections ?? [], lapLine: w.lapLine ?? null, heartSlot: w.heartSlot ?? null, speedSlot: w.speedSlot ?? null, notes: w.notes ?? NO_NOTES, files });
 }
 
 const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, 200) : fallback);
@@ -189,6 +191,7 @@ export function unpackWorkout(source: string, keepIdentity = false): Workout {
     start: whole(raw.start), smoothing: Math.min(60, Math.max(0, whole(raw.smoothing))), files,
     route: readRouteField(raw.route), sections: readSections(raw.sections), lapLine: validPoint(raw.lapLine) ? raw.lapLine : null,
     heartSlot: typeof raw.heartSlot === 'number' && slots.has(raw.heartSlot) ? raw.heartSlot : null,
+    speedSlot: typeof raw.speedSlot === 'number' && slots.has(raw.speedSlot) ? raw.speedSlot : null,
     notes: readNotes(raw.notes),
   };
 }

@@ -95,7 +95,7 @@ describe('battery', () => {
 describe('results', () => {
   it('measures the simulated ride as it was made', async () => {
     const tracks = await Promise.all(sampleFiles().map((f, slot) => readTrack(f, f.name, { name: f.name, slot, offset: 0, hidden: [], leftOnly: false, model: '', mode: '' })));
-    const [unit, trainer, watch] = measureWorkout(tracks, { route: sampleRoute(), sections: [], lapLine: null, heartSlot: null });
+    const [unit, trainer, watch] = measureWorkout(tracks, { route: sampleRoute(), sections: [], lapLine: null, heartSlot: null, speedSlot: null });
     expect(unit.heart).toBeNull();
     expect(watch.heart!.error).toBeGreaterThan(1);
     expect(unit.elevation!.drift).toBeLessThan(0.5);
