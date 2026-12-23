@@ -82,6 +82,13 @@ td small { display: block; font-weight: 400; }
 .checks label { display: flex; gap: 9px; align-items: baseline; }
 .checks input { flex: none; accent-color: var(--accent); }
 .sensor textarea { width: 100%; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+.report { width: min(1040px, calc(100vw - 24px)); height: calc(100vh - 32px); max-width: none; max-height: none; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.report[open] { display: flex; flex-direction: column; gap: 10px; }
+.report::backdrop { background: rgb(0 0 0 / 0.5); }
+.report header { display: flex; justify-content: space-between; align-items: center; }
+.report h2 { font-size: 18px; }
+.report .title { width: min(340px, 100%); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.report iframe { flex: 1; min-height: 200px; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #ffffff; }
 .plan { width: 100%; text-align: left; }
 .trend .change, .projected .change { stroke: var(--muted); stroke-dasharray: 4 4; }
 .scatter { margin: 16px 0 0; font-size: 14px; }

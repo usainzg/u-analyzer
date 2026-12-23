@@ -35,6 +35,7 @@ Every push to `main` is tested and published by `.github/workflows/pages.yml`.
 - `src/lib/gpsScore.ts`: the GPS score, its limits and weights
 - `src/lib/duel.ts`: head-to-head comparisons, history and software versions
 - `src/lib/usage.ts`: what was switched on, and what it costs in battery
+- `src/lib/report.ts`: the shareable one-page report, and hiding places in it
 - `src/lib/pace.ts`: how steady, prompt and accurate a device's own pace is
 - `src/lib/conditions.ts`: where devices were worn, the checklist, and how even a comparison is
 - `src/lib/basemaps.ts`: map backgrounds
