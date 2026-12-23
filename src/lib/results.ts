@@ -1,3 +1,4 @@
+import type { Wear } from './conditions';
 import { batteryResult, type BatteryResult } from './battery';
 import { elevationResult, revisits, sharedSpan, type ElevationResult } from './elevation';
 import { hasGps, type LatLon } from './gps';
@@ -27,6 +28,7 @@ export interface DeviceResult extends Score {
   battery: BatteryResult | null;
   /** What was switched on, which changes how long a battery lasts. */
   usage?: string[];
+  wear?: Wear | null;
 }
 
 export interface Setup { route: Route | null; sections: Section[]; lapLine: LatLon | null; heartSlot: number | null }
@@ -86,5 +88,6 @@ export function measureWorkout(tracks: Track[], setup: Setup): DeviceResult[] {
     heart: heartSensor(track) ? null : heart.get(track) ?? null,
     battery: batteryResult(track),
     usage: marksOf(track),
+    wear: track.wear ?? null,
   }));
 }

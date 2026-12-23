@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
+import { fairness } from '../lib/conditions';
 import { duel, sidesOf, ENOUGH, type Duel, type Side, type Workout } from '../lib/duel';
 import { signedValue } from '../lib/format';
+import { Balance } from './PlanTest';
 import { GROUPS, MEASURES, show, type Group } from '../lib/measures';
 
 const sideName = (s: Side) => (s.mode === null ? s.model : `${s.model}, ${s.mode || 'mode not set'}`);
@@ -15,6 +17,7 @@ export function HeadToHead({ workouts }: { workouts: Workout[] }) {
   const rivals = sides.filter((s) => s !== a && (s.model !== a?.model || (s.mode !== null && a.mode !== null)));
   const b = rivals.find((s) => key(s) === second) ?? rivals[0];
   const rows = useMemo(() => (a && b ? MEASURES.flatMap((m) => { const d = duel(workouts, a, b, m); return d ? [{ m, d }] : []; }) : []), [workouts, a, b]);
+  const f = useMemo(() => (a && b ? fairness(workouts, a, b) : null), [workouts, a, b]);
   const pairs = rows.reduce<Duel['pairs']>((most, { d }) => (d.by === 'workout' && d.pairs.length > most.length ? d.pairs : most), []);
 
   if (!a || !sides.some((s) => s.model !== sides[0].model || s.mode !== null)) {
@@ -68,6 +71,7 @@ export function HeadToHead({ workouts }: { workouts: Workout[] }) {
             </tbody>
           </table>
         </div>
+        {f && <Balance f={f} a={nameA} b={nameB} />}
         <p className="muted note">
           Averages cover only what both have in common. "Clear" needs at least {ENOUGH} comparisons and a range that leaves out zero. With this many
           rows, one can still look clear by luck, so trust results that repeat.
