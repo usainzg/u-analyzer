@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write src tests scripts && node scripts/list-files.mjs",
+    "check": "tsc --noEmit && prettier --check src tests scripts && vitest run"
   },
   "dependencies": {
     "maplibre-gl": "^6.23.1",

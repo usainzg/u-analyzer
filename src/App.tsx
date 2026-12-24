@@ -1,3 +1,4 @@
+// The page itself: what is open, saving, and which tab is shown.
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Agreement } from './components/tabs/Agreement';
 import { ApartNotice } from './components/workout/ApartNotice';
@@ -131,6 +132,8 @@ export function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // ---- Opening and saving workouts ----
+
   const refreshLibrary = useCallback(() => listWorkouts().then(setLibrary, () => setLibrary([])), []);
   useEffect(() => {
     void refreshLibrary();
@@ -203,6 +206,8 @@ export function App() {
     return () => clearTimeout(timer);
   }, [persist]);
 
+  // ---- Bringing old results up to date ----
+
   // Results from older versions of the calculations are brought up to date one workout at a time.
   const outdated = stored.length ? undefined : library.find((w) => w.outdated);
   useEffect(() => {
@@ -250,6 +255,8 @@ export function App() {
     setProblems([]);
     await refreshLibrary();
   };
+
+  // ---- Sensor names, key places and backups ----
 
   const nameSensor = (key: string, name: string) => {
     const next = { ...sensorNames, [key]: name };
@@ -302,6 +309,8 @@ export function App() {
     },
     [refreshLibrary, addPlaces],
   );
+
+  // ---- Adding files ----
 
   const addFiles = useCallback(
     async (files: File[], sample = false) => {
@@ -428,6 +437,8 @@ export function App() {
   // Never the devices of a workout just closed, or without one just added.
   const settled =
     later.length === tracks.length && later.every((t, i) => t.id === tracks[i].id) ? later : tracks;
+  // ---- What charts and maps show ----
+
   const bounds = useMemo<Range>(() => (settled.length ? timeBounds(settled) : [0, 1]), [settled]);
   const range = zoom ?? bounds;
   const pace = paceChoice ?? (tracks.length > 0 && tracks.every((t) => isFootSport(t.sport)));
@@ -488,6 +499,8 @@ export function App() {
     const all = new Map(library.flatMap((w) => (w.route ? [[routeKey(w.route), w.route] as const] : [])));
     return [...all].filter(([key]) => key !== current).map(([, r]) => r);
   }, [library, route]);
+
+  // ---- The start page and exports ----
 
   const openSaved = async (id: string) => {
     setBusy(true);
@@ -554,6 +567,8 @@ export function App() {
     setBusy(false);
   };
   const unsaved = library.filter((w) => w.savedAt > (backedUp[w.id] ?? 0)).length;
+  // ---- The page itself ----
+
   const available = (Object.keys(TABS) as Tab[]).filter((t) =>
     t === 'gps'
       ? located.length > 0

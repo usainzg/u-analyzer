@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Workout } from '../src/lib/comparing/duel';
+import { ENOUGH, type Workout } from '../src/lib/comparing/duel';
 import { bestOf, MEASURES } from '../src/lib/measuring/measures';
 import type { DeviceResult } from '../src/lib/measuring/results';
 import { addConclusions, loadConclusions, saveConclusions } from '../src/lib/sharing/conclusions';
@@ -102,7 +102,7 @@ describe('the review page', () => {
   });
   it('says what is still missing, and stops when it is done', () => {
     const early = stillToTest(six.slice(0, 2), 'A', ['B']);
-    expect(early[0]).toContain('together 3 more times');
+    expect(early[0]).toContain(`together ${ENOUGH - 2} more times`);
     expect(early.join()).toMatch(
       /2 of their 2 workouts together.*No battery result for A and B.*GPS mode is missing/,
     );
