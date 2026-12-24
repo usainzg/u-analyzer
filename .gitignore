@@ -6,3 +6,8 @@ dist/
 /samples/
 *.fit
 *.FIT
+*.gpx
+*.GPX
+*.tcx
+*.TCX
+*.u-analyzer

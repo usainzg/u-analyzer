@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write src tests scripts && node scripts/list-files.mjs",
+    "check": "tsc --noEmit && prettier --check src tests scripts && vitest run"
   },
   "dependencies": {
     "maplibre-gl": "^6.23.1",
@@ -21,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

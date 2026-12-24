@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { levelAfter, project } from '../src/lib/battery';
-import type { DeviceResult } from '../src/lib/results';
-import type { Track } from '../src/lib/types';
-import { cleanMarks, markCosts, marksOf } from '../src/lib/usage';
+import { levelAfter, project } from '../src/lib/measuring/battery';
+import type { DeviceResult } from '../src/lib/measuring/results';
+import type { Track } from '../src/lib/shared/types';
+import { cleanMarks, markCosts, marksOf } from '../src/lib/measuring/usage';
 
 describe('battery projection', () => {
   it('gives a range, open when the levels cannot limit it', () => {
@@ -20,9 +20,20 @@ describe('what was on', () => {
     expect(cleanMarks([' music', 'MUSIC', 'Night mode', ''])).toEqual(['Music', 'Night mode']);
   });
   it('compares a device only with itself in the same mode', () => {
-    const r = (model: string, mode: string, perHour: number, usage: string[]) => ({ model, mode, usage, battery: { perHour } }) as unknown as DeviceResult;
-    const costs = markCosts([[r('A', 'Dual', 6, ['Music'])], [r('a', 'dual', 4, [])], [r('A', 'Dual', 5, [])], [r('A', 'GPS', 1, [])], [r('B', 'Dual', 9, ['Music'])]]);
+    const r = (model: string, mode: string, perHour: number, usage: string[]) =>
+      ({ model, mode, usage, battery: { perHour } }) as unknown as DeviceResult;
+    const costs = markCosts([
+      [r('A', 'Dual', 6, ['Music'])],
+      [r('a', 'dual', 4, [])],
+      [r('A', 'Dual', 5, [])],
+      [r('A', 'GPS', 1, [])],
+      [r('B', 'Dual', 9, ['Music'])],
+    ]);
     expect(costs).toHaveLength(1);
-    expect(costs[0]).toMatchObject({ mark: 'Music', on: { perHour: 6, workouts: 1 }, off: { perHour: 4.5, workouts: 2 } });
+    expect(costs[0]).toMatchObject({
+      mark: 'Music',
+      on: { perHour: 6, workouts: 1 },
+      off: { perHour: 4.5, workouts: 2 },
+    });
   });
 });
