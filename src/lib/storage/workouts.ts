@@ -136,6 +136,8 @@ async function run<T>(
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('workouts', mode);
     const request = action(transaction.objectStore('workouts'));
+    // Finishes sooner, which matters when the page is being closed.
+    transaction.commit?.();
     // Wait for the whole transaction: a full disk fails after the request itself succeeds.
     transaction.oncomplete = () => resolve(request.result);
     transaction.onerror = transaction.onabort = () => reject(transaction.error ?? request.error);

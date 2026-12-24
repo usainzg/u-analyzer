@@ -51,9 +51,9 @@ difference leaves out zero.
 | What | Where |
 | --- | --- |
 | Workouts, with the original files | IndexedDB, database `plumbline` (`src/lib/storage/workouts.ts`) |
-| Sensor names, key places, conclusions, score weights, hidden areas | localStorage, names starting with `u-analyzer.` |
+| Sensor names, key places, conclusions, score weights, hidden areas, light or dark mode | localStorage, names starting with `u-analyzer.` |
 
-A full backup holds the workouts, sensor names, key places and conclusions. Score weights and hidden areas are not in it.
+A full backup holds the workouts, sensor names, key places and conclusions. The other settings are not in it.
 
 ## Satellite photos of your own
 

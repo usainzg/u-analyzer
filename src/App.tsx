@@ -69,7 +69,16 @@ const TABS = {
 } as const;
 type Tab = keyof typeof TABS;
 const SMOOTHING = [0, 3, 5, 10, 15, 30, 60];
-const systemTheme = (): Theme => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+/** The one chosen last time, or else the one the computer uses. */
+function firstTheme(): Theme {
+  try {
+    const kept = localStorage.getItem('u-analyzer.theme');
+    if (kept === 'dark' || kept === 'light') return kept;
+  } catch {
+    // Storage is blocked.
+  }
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 const message = (e: unknown) => (e instanceof Error ? e.message : 'could not be read.');
 
 /** Files are often named after the workout; the tables read better with the device. Names that mention it are left alone. */
@@ -94,7 +103,7 @@ export function App() {
   const [zoom, setZoom] = useState<Range | null>(null);
   const [elapsed, setElapsed] = useState(true);
   const [paceChoice, setPace] = useState<boolean | null>(null);
-  const [theme, setTheme] = useState<Theme>(systemTheme);
+  const [theme, setTheme] = useState<Theme>(firstTheme);
   /** Offsets relative to the first track, so they stay right when that track is shifted. */
   const [matches, setMatches] = useState<Record<string, OffsetSuggestion | null>>({});
   const [workoutId, setWorkoutId] = useState('');
@@ -131,6 +140,16 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  const changeTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    try {
+      localStorage.setItem('u-analyzer.theme', next);
+    } catch {
+      // It still applies until the page is closed.
+    }
+  };
 
   // ---- Opening and saving workouts ----
 
@@ -204,6 +223,17 @@ export function App() {
   useEffect(() => {
     const timer = setTimeout(() => void persist(), 400);
     return () => clearTimeout(timer);
+  }, [persist]);
+  // Closing the page, or switching apps on a phone, must not lose the last change.
+  // Later events, such as pagehide, leave too little time to write the files.
+  useEffect(() => {
+    const save = () => void persist();
+    document.addEventListener('visibilitychange', save);
+    addEventListener('beforeunload', save);
+    return () => {
+      document.removeEventListener('visibilitychange', save);
+      removeEventListener('beforeunload', save);
+    };
   }, [persist]);
 
   // ---- Bringing old results up to date ----
@@ -347,6 +377,11 @@ export function App() {
           errors.push(`${file.name}: ${message(e)}`);
         }
       }
+      const left = added.splice(Math.max(0, MAX_TRACKS - stored.length));
+      if (left.length)
+        errors.push(
+          `Not added, because a workout holds up to ${MAX_TRACKS} files: ${left.map((t) => t.fileName).join(', ')}`,
+        );
       if (added.length && !stored.length) {
         const sport = added.find((t) => t.sport)?.sport;
         const label = sport
@@ -638,7 +673,7 @@ export function App() {
             </span>
           </>
         )}
-        <button className="quiet theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+        <button className="quiet theme" onClick={changeTheme}>
           {theme === 'dark' ? 'Light' : 'Dark'} mode
         </button>
       </header>
