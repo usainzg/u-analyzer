@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MEASURES } from '../src/lib/measures';
-import { falseStops, jitter, paceReference, paceResult } from '../src/lib/pace';
-import { measureWorkout } from '../src/lib/results';
-import type { Sensor, Track, Values } from '../src/lib/types';
+import { MEASURES } from '../src/lib/measuring/measures';
+import { falseStops, jitter, paceReference, paceResult } from '../src/lib/measuring/pace';
+import { measureWorkout } from '../src/lib/measuring/results';
+import type { Sensor, Track, Values } from '../src/lib/shared/types';
 
 const N = 2400,
   seq = (n: number) => Array.from({ length: n }, (_, i) => i);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { firstAtLeast, middleOf, ordered } from '../src/lib/numbers';
-import { parseXml } from '../src/lib/parseXml';
-import { attribute, quickRead, readXml, textOf } from '../src/lib/readXml';
+import { firstAtLeast, middleOf, ordered } from '../src/lib/shared/numbers';
+import { parseXml } from '../src/lib/reading/parseXml';
+import { attribute, quickRead, readXml, textOf } from '../src/lib/reading/readXml';
 
 const point = (s: number, extra = '') =>
   `<trkpt lat="45.1" lon='5.${s}'><ele>1${s}</ele><time>2026-01-01T10:00:0${s}Z</time>${extra}</trkpt>`;

@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { apart, otherDay, toStart } from '../src/lib/apart';
-import { tableContent } from '../src/lib/copyTable';
-import { kth } from '../src/lib/numbers';
-import type { Track } from '../src/lib/types';
+import { apart, otherDay, toStart } from '../src/lib/timing/apart';
+import { tableContent } from '../src/lib/sharing/copyTable';
+import { kth } from '../src/lib/shared/numbers';
+import type { Track } from '../src/lib/shared/types';
 
 const track = (from: number, length: number, offset = 0) =>
   ({ time: [from, from + length], offset }) as Track;

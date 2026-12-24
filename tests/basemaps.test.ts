@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BASEMAPS, basemapsAt, readTileAddress } from '../src/lib/basemaps';
+import { BASEMAPS, basemapsAt, readTileAddress } from '../src/lib/gps/basemaps';
 
 const photos = (lat: number, lon: number) =>
   basemapsAt([lat, lon])

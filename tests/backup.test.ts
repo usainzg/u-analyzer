@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { isBackup, packAll, restoreAll } from '../src/lib/backup';
-import type { Track } from '../src/lib/types';
-import { packWorkout, signature, toWorkout, unpackWorkout, type Workout } from '../src/lib/workouts';
+import { isBackup, packAll, restoreAll } from '../src/lib/storage/backup';
+import type { Track } from '../src/lib/shared/types';
+import { packWorkout, signature, toWorkout, unpackWorkout, type Workout } from '../src/lib/storage/workouts';
 
 const track = (n: number, extra: Partial<Track> = {}): Track => ({
   id: 'x',

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { areasFor, cutSources, isHidden, type LonLat } from '../src/lib/hiding';
+import { areasFor, cutSources, isHidden, type LonLat } from '../src/lib/sharing/hiding';
 
 it('hides the start and finish in every layer of a picture', () => {
   const line: LonLat[] = Array.from({ length: 400 }, (_, i) => [5 + i * 1e-4, 45]);

@@ -1,9 +1,9 @@
 import { Decoder, Encoder, Profile, Stream } from '@garmin/fitsdk';
 import { describe, expect, it } from 'vitest';
-import { FIT_EPOCH, MESSAGE, readFit, writeFit } from '../src/lib/fit';
-import { GARMIN, MAKERS, SPORTS } from '../src/lib/fitNames';
-import { parseFit } from '../src/lib/parseFit';
-import { sampleFiles } from '../src/lib/sample';
+import { FIT_EPOCH, MESSAGE, readFit, writeFit } from '../src/lib/reading/fit';
+import { GARMIN, MAKERS, SPORTS } from '../src/lib/reading/fitNames';
+import { parseFit } from '../src/lib/reading/parseFit';
+import { sampleFiles } from '../src/lib/reading/sample';
 
 // Garmin's SDK is used here only, to check this app's own reader against it.
 const T0 = Date.UTC(2026, 0, 1, 10) / 1000;

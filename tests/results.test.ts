@@ -6,17 +6,17 @@ import {
   batteryResult,
   batteryVerdict,
   pool,
-} from '../src/lib/battery';
-import { climbing, elevationResult, revisits } from '../src/lib/elevation';
-import { cadenceLock, heartReference, heartResult } from '../src/lib/heart';
-import { averages, MEASURES } from '../src/lib/measures';
-import { DEFAULT_WEIGHTS, gpsScore, withScores } from '../src/lib/gpsScore';
-import { readTrack } from '../src/lib/readTrack';
-import { measureWorkout, type DeviceResult } from '../src/lib/results';
-import { dayVariation, lengthErrors, routeResult } from '../src/lib/routeResult';
-import { followRoute } from '../src/lib/route';
-import { sampleFiles, sampleRoute } from '../src/lib/sample';
-import type { Track } from '../src/lib/types';
+} from '../src/lib/measuring/battery';
+import { climbing, elevationResult, revisits } from '../src/lib/measuring/elevation';
+import { cadenceLock, heartReference, heartResult } from '../src/lib/measuring/heart';
+import { averages, MEASURES } from '../src/lib/measuring/measures';
+import { DEFAULT_WEIGHTS, gpsScore, withScores } from '../src/lib/gps/gpsScore';
+import { readTrack } from '../src/lib/reading/readTrack';
+import { measureWorkout, type DeviceResult } from '../src/lib/measuring/results';
+import { dayVariation, lengthErrors, routeResult } from '../src/lib/gps/routeResult';
+import { followRoute } from '../src/lib/gps/route';
+import { sampleFiles, sampleRoute } from '../src/lib/reading/sample';
+import type { Track } from '../src/lib/shared/types';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const M = 180 / Math.PI / 6371008.8,

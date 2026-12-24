@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { NO_NOTES } from '../src/lib/conditions';
-import { areasFor, cutLines, endsOf, frame, isHidden, outside } from '../src/lib/hiding';
-import { projector } from '../src/lib/gps';
-import { readTrack } from '../src/lib/readTrack';
-import { buildReport, chartSvg, mapSvg, type ReportOptions } from '../src/lib/report';
-import { measureWorkout } from '../src/lib/results';
-import { sampleFiles, sampleRoute } from '../src/lib/sample';
-import type { Track } from '../src/lib/types';
+import { NO_NOTES } from '../src/lib/measuring/conditions';
+import { areasFor, cutLines, endsOf, frame, isHidden, outside } from '../src/lib/sharing/hiding';
+import { projector } from '../src/lib/gps/gps';
+import { readTrack } from '../src/lib/reading/readTrack';
+import { buildReport, chartSvg, mapSvg, type ReportOptions } from '../src/lib/sharing/report';
+import { measureWorkout } from '../src/lib/measuring/results';
+import { sampleFiles, sampleRoute } from '../src/lib/reading/sample';
+import type { Track } from '../src/lib/shared/types';
 
 const options: ReportOptions = { title: 'Test', map: true, hide: 500, heart: true, date: false, note: false };
 const open = () =>

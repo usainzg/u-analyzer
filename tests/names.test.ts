@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { nameFor, unlike } from '../src/lib/readTrack';
+import { nameFor, unlike } from '../src/lib/reading/readTrack';
 
 it('names a device when the file is only a number', () => {
   const coros = 'COROS APEX 4 46mm';

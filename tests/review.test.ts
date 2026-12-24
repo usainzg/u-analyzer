@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Workout } from '../src/lib/duel';
-import { bestOf, MEASURES } from '../src/lib/measures';
-import type { DeviceResult } from '../src/lib/results';
-import { addConclusions, loadConclusions, saveConclusions } from '../src/lib/conclusions';
+import type { Workout } from '../src/lib/comparing/duel';
+import { bestOf, MEASURES } from '../src/lib/measuring/measures';
+import type { DeviceResult } from '../src/lib/measuring/results';
+import { addConclusions, loadConclusions, saveConclusions } from '../src/lib/sharing/conclusions';
 import {
   batteryLives,
   buildReview,
@@ -13,7 +13,7 @@ import {
   rivalsOf,
   stillToTest,
   summary,
-} from '../src/lib/review';
+} from '../src/lib/sharing/review';
 
 const measure = (key: string) => MEASURES.find((m) => m.key === key)!;
 const r = (model: string, median: number, extra: Partial<DeviceResult> = {}): DeviceResult => ({

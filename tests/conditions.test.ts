@@ -8,11 +8,11 @@ import {
   unevenness,
   type Spot,
   type Worn,
-} from '../src/lib/conditions';
-import type { Workout } from '../src/lib/duel';
-import type { DeviceResult } from '../src/lib/results';
-import type { Track } from '../src/lib/types';
-import { packWorkout, signature, toWorkout, unpackWorkout } from '../src/lib/workouts';
+} from '../src/lib/measuring/conditions';
+import type { Workout } from '../src/lib/comparing/duel';
+import type { DeviceResult } from '../src/lib/measuring/results';
+import type { Track } from '../src/lib/shared/types';
+import { packWorkout, signature, toWorkout, unpackWorkout } from '../src/lib/storage/workouts';
 
 const track = (name: string, extra: Partial<Track> = {}): Track => ({
   id: name,

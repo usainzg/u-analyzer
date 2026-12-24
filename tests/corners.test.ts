@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cornerResult, findCorners } from '../src/lib/corners';
-import { MEASURES } from '../src/lib/measures';
-import { cellsOf, fetchRoads, readRoads, roadCheck, roadQuery } from '../src/lib/roads';
-import { followRoute, type Route } from '../src/lib/route';
-import { sampleRoute } from '../src/lib/sample';
-import type { Track } from '../src/lib/types';
+import { cornerResult, findCorners } from '../src/lib/gps/corners';
+import { MEASURES } from '../src/lib/measuring/measures';
+import { cellsOf, fetchRoads, readRoads, roadCheck, roadQuery } from '../src/lib/gps/roads';
+import { followRoute, type Route } from '../src/lib/gps/route';
+import { sampleRoute } from '../src/lib/reading/sample';
+import type { Track } from '../src/lib/shared/types';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const M = 180 / Math.PI / 6371008.8,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { readRoute, routeDeviation, routeLength, routeToGpx } from '../src/lib/route';
-import { addSection, score, unmarked, type Section, type Surroundings } from '../src/lib/sections';
-import type { Track } from '../src/lib/types';
-import { packWorkout, toWorkout, unpackWorkout } from '../src/lib/workouts';
+import { readRoute, routeDeviation, routeLength, routeToGpx } from '../src/lib/gps/route';
+import { addSection, score, unmarked, type Section, type Surroundings } from '../src/lib/gps/sections';
+import type { Track } from '../src/lib/shared/types';
+import { packWorkout, toWorkout, unpackWorkout } from '../src/lib/storage/workouts';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const M = 180 / Math.PI / 6371008.8,

@@ -7,9 +7,9 @@ import {
   pairs,
   powerCurve,
   withLegs,
-} from '../src/lib/analysis';
-import { momentNear, pathWithin, positionAt } from '../src/lib/geo';
-import type { Track } from '../src/lib/types';
+} from '../src/lib/timing/analysis';
+import { momentNear, pathWithin, positionAt } from '../src/lib/gps/geo';
+import type { Track } from '../src/lib/shared/types';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const track = (time: number[], power: (number | null)[], extra: Partial<Track> = {}): Track => ({

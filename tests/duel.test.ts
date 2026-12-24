@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { againstOthers, duel, history, sidesOf, versions, type Workout } from '../src/lib/duel';
-import { MEASURES } from '../src/lib/measures';
-import type { DeviceResult } from '../src/lib/results';
+import { againstOthers, duel, history, sidesOf, versions, type Workout } from '../src/lib/comparing/duel';
+import { MEASURES } from '../src/lib/measuring/measures';
+import type { DeviceResult } from '../src/lib/measuring/results';
 
 const error = MEASURES.find((m) => m.key === 'error')!,
   score = MEASURES.find((m) => m.key === 'score')!;

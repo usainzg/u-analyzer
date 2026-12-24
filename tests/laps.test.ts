@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { compareDays, isSteady, routeKey } from '../src/lib/consistency';
-import { findLaps, repeatability } from '../src/lib/laps';
-import { scoreWorkout, standings, type Score } from '../src/lib/scoreboard';
-import type { Track } from '../src/lib/types';
+import { compareDays, isSteady, routeKey } from '../src/lib/gps/consistency';
+import { findLaps, repeatability } from '../src/lib/gps/laps';
+import { scoreWorkout, standings, type Score } from '../src/lib/comparing/scoreboard';
+import type { Track } from '../src/lib/shared/types';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const M = 180 / Math.PI / 6371008.8,

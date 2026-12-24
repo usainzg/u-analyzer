@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { deviation, gpsStats, pathLength, positionLag, worstSpots } from '../src/lib/gps';
-import { judge, responseLag } from '../src/lib/lag';
-import { suggestOffset } from '../src/lib/suggestOffset';
-import type { Track } from '../src/lib/types';
+import { deviation, gpsStats, pathLength, positionLag, worstSpots } from '../src/lib/gps/gps';
+import { judge, responseLag } from '../src/lib/timing/lag';
+import { suggestOffset } from '../src/lib/timing/suggestOffset';
+import type { Track } from '../src/lib/shared/types';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
 const M = 180 / Math.PI / 6371008.8;

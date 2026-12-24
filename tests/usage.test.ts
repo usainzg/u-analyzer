@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { levelAfter, project } from '../src/lib/battery';
-import type { DeviceResult } from '../src/lib/results';
-import type { Track } from '../src/lib/types';
-import { cleanMarks, markCosts, marksOf } from '../src/lib/usage';
+import { levelAfter, project } from '../src/lib/measuring/battery';
+import type { DeviceResult } from '../src/lib/measuring/results';
+import type { Track } from '../src/lib/shared/types';
+import { cleanMarks, markCosts, marksOf } from '../src/lib/measuring/usage';
 
 describe('battery projection', () => {
   it('gives a range, open when the levels cannot limit it', () => {

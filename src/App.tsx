@@ -1,42 +1,42 @@
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Accuracy } from './components/Accuracy';
-import { ApartNotice } from './components/ApartNotice';
-import { Battery } from './components/Battery';
-import { ChannelChart, type View } from './components/ChannelChart';
-import type { Range } from './components/Chart';
-import { Conditions } from './components/Conditions';
-import { Elevation } from './components/Elevation';
-import { GpsAccuracy } from './components/GpsAccuracy';
-import { HeartRate } from './components/HeartRate';
-import { Insights } from './components/Insights';
-import { loadMap, TrackMap } from './components/LazyMap';
-import { Library } from './components/Library';
-import { Pace } from './components/Pace';
-import { PlanTest } from './components/PlanTest';
-import { Report } from './components/Report';
-import { Summary } from './components/Summary';
-import { TrackPanel } from './components/TrackPanel';
-import { withLegs } from './lib/analysis';
-import { isBackup, loadBackedUp, packAll, restoreAll, saveBackedUp } from './lib/backup';
-import { addConclusions, loadConclusions } from './lib/conclusions';
-import { routeKey } from './lib/consistency';
-import { NO_NOTES } from './lib/conditions';
-import { download, safeFileName, toCsv } from './lib/exporting';
-import { day } from './lib/format';
-import { MAX_TRACKS, type Theme } from './lib/palette';
-import { readTrack, unlike } from './lib/readTrack';
-import { isFootSport } from './lib/recording';
-import type { LatLon } from './lib/gps';
-import { loadPlaces, mergePlaces, placesNear, savePlaces, type Place } from './lib/places';
-import type { Route } from './lib/route';
-import { sampleFiles, sampleRoute, sampleSections } from './lib/sample';
-import { loadWeights, saveWeights, withScores, type Weights } from './lib/gpsScore';
-import { measureWorkout, RESULTS_VERSION } from './lib/results';
-import type { Section } from './lib/sections';
-import { loadSensorNames, saveSensorNames } from './lib/sensors';
-import { timeBounds } from './lib/series';
-import { suggestOffset, type OffsetSuggestion } from './lib/suggestOffset';
-import { CHANNELS, type Channel, type Track } from './lib/types';
+import { Agreement } from './components/tabs/Agreement';
+import { ApartNotice } from './components/workout/ApartNotice';
+import { Battery } from './components/tabs/battery/Battery';
+import { ChannelChart, type View } from './components/shared/ChannelChart';
+import type { Range } from './components/shared/Chart';
+import { Conditions } from './components/tabs/Conditions';
+import { Elevation } from './components/tabs/Elevation';
+import { GpsAccuracy } from './components/tabs/gps/GpsAccuracy';
+import { HeartRate } from './components/tabs/HeartRate';
+import { Insights } from './components/home/Insights';
+import { loadMap, TrackMap } from './components/shared/LazyMap';
+import { Library } from './components/home/Library';
+import { Pace } from './components/tabs/Pace';
+import { PlanTest } from './components/home/PlanTest';
+import { Report } from './components/workout/Report';
+import { Summary } from './components/tabs/Summary';
+import { TrackPanel } from './components/workout/TrackPanel';
+import { withLegs } from './lib/timing/analysis';
+import { isBackup, loadBackedUp, packAll, restoreAll, saveBackedUp } from './lib/storage/backup';
+import { addConclusions, loadConclusions } from './lib/sharing/conclusions';
+import { routeKey } from './lib/gps/consistency';
+import { NO_NOTES } from './lib/measuring/conditions';
+import { download, safeFileName, toCsv } from './lib/sharing/exporting';
+import { day } from './lib/shared/format';
+import { MAX_TRACKS, type Theme } from './lib/shared/palette';
+import { readTrack, unlike } from './lib/reading/readTrack';
+import { isFootSport } from './lib/reading/recording';
+import type { LatLon } from './lib/gps/gps';
+import { loadPlaces, mergePlaces, placesNear, savePlaces, type Place } from './lib/gps/places';
+import type { Route } from './lib/gps/route';
+import { sampleFiles, sampleRoute, sampleSections } from './lib/reading/sample';
+import { loadWeights, saveWeights, withScores, type Weights } from './lib/gps/gpsScore';
+import { measureWorkout, RESULTS_VERSION } from './lib/measuring/results';
+import type { Section } from './lib/gps/sections';
+import { loadSensorNames, saveSensorNames } from './lib/reading/sensors';
+import { timeBounds } from './lib/timing/series';
+import { suggestOffset, type OffsetSuggestion } from './lib/timing/suggestOffset';
+import { CHANNELS, type Channel, type Track } from './lib/shared/types';
 import {
   deleteWorkout,
   isPacked,
@@ -51,8 +51,8 @@ import {
   unpackWorkout,
   type Workout,
   type WorkoutSummary,
-} from './lib/workouts';
-import { cleanMarksOf } from './lib/usage';
+} from './lib/storage/workouts';
+import { cleanMarksOf } from './lib/measuring/usage';
 
 const NO_VERDICTS: Record<string, string> = {};
 
@@ -856,7 +856,7 @@ export function App() {
             ) : current === 'conditions' ? (
               <Conditions tracks={tracks} theme={theme} notes={notes} onNotes={setNotes} onChange={patch} />
             ) : current === 'accuracy' ? (
-              <Accuracy
+              <Agreement
                 tracks={settled}
                 view={view}
                 zoomed={zoom !== null}

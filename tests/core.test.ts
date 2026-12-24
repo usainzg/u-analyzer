@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Encoder, Profile } from '@garmin/fitsdk';
-import { parseFit } from '../src/lib/parseFit';
-import { parseXml } from '../src/lib/parseXml';
-import { buildRecording } from '../src/lib/recording';
-import { chartData, smooth } from '../src/lib/series';
-import { suggestOffset } from '../src/lib/suggestOffset';
-import type { Track } from '../src/lib/types';
+import { parseFit } from '../src/lib/reading/parseFit';
+import { parseXml } from '../src/lib/reading/parseXml';
+import { buildRecording } from '../src/lib/reading/recording';
+import { chartData, smooth } from '../src/lib/timing/series';
+import { suggestOffset } from '../src/lib/timing/suggestOffset';
+import type { Track } from '../src/lib/shared/types';
 
 const T0 = Date.UTC(2026, 0, 1, 10) / 1000;
 const track = (time: number[], power: (number | null)[], extra: Partial<Track> = {}): Track => ({

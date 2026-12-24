@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { batteryData, batteryUse } from '../src/lib/battery';
-import { safeFileName, toCsv } from '../src/lib/exporting';
-import { parseFile } from '../src/lib/parseFile';
-import { sampleFiles } from '../src/lib/sample';
-import { lineName, sensorFor } from '../src/lib/sensors';
-import type { Track } from '../src/lib/types';
-import { isPacked, packWorkout, toWorkout, unpackWorkout } from '../src/lib/workouts';
+import { batteryData, batteryUse } from '../src/lib/measuring/battery';
+import { safeFileName, toCsv } from '../src/lib/sharing/exporting';
+import { parseFile } from '../src/lib/reading/parseFile';
+import { sampleFiles } from '../src/lib/reading/sample';
+import { lineName, sensorFor } from '../src/lib/reading/sensors';
+import type { Track } from '../src/lib/shared/types';
+import { isPacked, packWorkout, toWorkout, unpackWorkout } from '../src/lib/storage/workouts';
 
 const track = (extra: Partial<Track> = {}): Track => ({
   id: 'x',

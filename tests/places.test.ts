@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deviation, type LatLon } from '../src/lib/gps';
+import { deviation, type LatLon } from '../src/lib/gps/gps';
 import {
   closeUp,
   mergePlaces,
@@ -9,10 +9,10 @@ import {
   readVerdicts,
   visits,
   type Place,
-} from '../src/lib/places';
-import { follow, type Route } from '../src/lib/route';
-import type { Track, Values } from '../src/lib/types';
-import { packedPlaces, packWorkout, signature, toWorkout, unpackWorkout } from '../src/lib/workouts';
+} from '../src/lib/gps/places';
+import { follow, type Route } from '../src/lib/gps/route';
+import type { Track, Values } from '../src/lib/shared/types';
+import { packedPlaces, packWorkout, signature, toWorkout, unpackWorkout } from '../src/lib/storage/workouts';
 
 const M = 180 / Math.PI / 6371008.8,
   k = Math.cos((45 * Math.PI) / 180);
