@@ -13,5 +13,7 @@ export function setCursorTime(time: number | null, source: CursorSource) {
 
 export function onCursorTime(listener: Listener): () => void {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }

@@ -2,17 +2,24 @@ import { chartData, gapLimit, type ChartData } from './series';
 import type { Channel, Track } from './types';
 
 export type Span = [from: number, to: number];
-export interface Pair { time: number; reference: number; value: number }
+export interface Pair {
+  time: number;
+  reference: number;
+  value: number;
+}
 
 /** Seconds at which both devices recorded a value. Nothing is interpolated. */
 export function pairs(reference: Track, track: Track, channel: Channel, [from, to]: Span): Pair[] {
   const base = new Map<number, number>();
-  reference.channels[channel]?.forEach((v, i) => { if (v !== null) base.set(reference.time[i] + reference.offset, v); });
+  reference.channels[channel]?.forEach((v, i) => {
+    if (v !== null) base.set(reference.time[i] + reference.offset, v);
+  });
   const out: Pair[] = [];
   track.channels[channel]?.forEach((value, i) => {
     const time = track.time[i] + track.offset;
     const ref = base.get(time);
-    if (value !== null && ref !== undefined && time >= from && time <= to) out.push({ time, reference: ref, value });
+    if (value !== null && ref !== undefined && time >= from && time <= to)
+      out.push({ time, reference: ref, value });
   });
   return out;
 }
@@ -34,18 +41,33 @@ export const MIN_PAIRS = 30;
 export function agreement(data: Pair[]): Agreement | null {
   const n = data.length;
   if (n < MIN_PAIRS) return null;
-  let sr = 0, sv = 0, abs = 0;
-  for (const p of data) { sr += p.reference; sv += p.value; abs += Math.abs(p.value - p.reference); }
-  const mr = sr / n, mv = sv / n, bias = mv - mr;
-  let rr = 0, vv = 0, rv = 0, dd = 0;
+  let sr = 0,
+    sv = 0,
+    abs = 0;
   for (const p of data) {
-    const r = p.reference - mr, v = p.value - mv;
-    rr += r * r; vv += v * v; rv += r * v;
+    sr += p.reference;
+    sv += p.value;
+    abs += Math.abs(p.value - p.reference);
+  }
+  const mr = sr / n,
+    mv = sv / n,
+    bias = mv - mr;
+  let rr = 0,
+    vv = 0,
+    rv = 0,
+    dd = 0;
+  for (const p of data) {
+    const r = p.reference - mr,
+      v = p.value - mv;
+    rr += r * r;
+    vv += v * v;
+    rv += r * v;
     dd += (p.value - p.reference - bias) ** 2;
   }
   const spread = 1.96 * Math.sqrt(dd / (n - 1));
   return {
-    count: n, bias,
+    count: n,
+    bias,
     biasPercent: mr ? (bias / mr) * 100 : null,
     meanAbsoluteError: abs / n,
     correlation: rr > 1e-9 && vv > 1e-9 ? rv / Math.sqrt(rr * vv) : null,
@@ -54,11 +76,20 @@ export function agreement(data: Pair[]): Agreement | null {
 }
 
 /** Stretches inside the span where a device recorded nothing useful, including a late start or early stop. */
-export function missing(track: Track, has: (index: number) => boolean, [from, to]: Span): { count: number; seconds: number } {
+export function missing(
+  track: Track,
+  has: (index: number) => boolean,
+  [from, to]: Span,
+): { count: number; seconds: number } {
   const limit = gapLimit(track.time);
-  let last = from, count = 0, seconds = 0;
+  let last = from,
+    count = 0,
+    seconds = 0;
   const check = (t: number) => {
-    if (t - last > limit) { count++; seconds += Math.round(t - last); }
+    if (t - last > limit) {
+      count++;
+      seconds += Math.round(t - last);
+    }
     last = t;
   };
   track.time.forEach((s, i) => {
@@ -73,13 +104,23 @@ export const dropouts = (track: Track, channel: Channel, span: Span) =>
   missing(track, (i) => (track.channels[channel]?.[i] ?? null) !== null, span);
 
 /** Device minus reference over time, one line per track, after smoothing both. */
-export function differenceData(reference: Track, tracks: Track[], channel: Channel, window: number): ChartData {
+export function differenceData(
+  reference: Track,
+  tracks: Track[],
+  channel: Channel,
+  window: number,
+): ChartData {
   const [x, base, ...lines] = chartData([reference, ...tracks], channel, window);
-  return [x, ...lines.map((line) => line.map((v, i) => {
-    const r = base[i];
-    if (v === null || r === null) return null;
-    return v === undefined || r === undefined ? undefined : v - r;
-  }))];
+  return [
+    x,
+    ...lines.map((line) =>
+      line.map((v, i) => {
+        const r = base[i];
+        if (v === null || r === null) return null;
+        return v === undefined || r === undefined ? undefined : v - r;
+      }),
+    ),
+  ];
 }
 
 /** About 25 durations per tenfold, from one second up. */
@@ -93,7 +134,12 @@ export function curveDurations(longest: number): number[] {
  * Highest average power held for each duration. Each sample holds until the next, up to the gap limit;
  * time missing after that counts as zero, so a dropout can never inflate the result.
  */
-export function powerCurve(track: Track, channel: Channel, [from, to]: Span, durations: number[]): (number | null)[] {
+export function powerCurve(
+  track: Track,
+  channel: Channel,
+  [from, to]: Span,
+  durations: number[],
+): (number | null)[] {
   const values = track.channels[channel];
   const start = Math.ceil(Math.max(from, track.time[0] + track.offset));
   const end = Math.floor(Math.min(to, track.time[track.time.length - 1] + track.offset));
@@ -104,7 +150,8 @@ export function powerCurve(track: Track, channel: Channel, [from, to]: Span, dur
   track.time.forEach((t, i) => {
     if (values[i] === null) return;
     const next = track.time[i + 1] ?? t + 1;
-    const a = t + track.offset - start, b = (next - t > limit ? t + 1 : next) + track.offset - start;
+    const a = t + track.offset - start,
+      b = (next - t > limit ? t + 1 : next) + track.offset - start;
     if (b > 0 && a < size) watts.fill(values[i]!, Math.max(0, a), Math.min(size, b));
   });
   const total = new Float64Array(size + 1);

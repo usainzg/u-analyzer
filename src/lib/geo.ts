@@ -10,7 +10,8 @@ export function pathWithin(track: Track, from: number, to: number): LonLat[][] {
   const out: LonLat[][] = [];
   let last = -Infinity;
   for (let i = firstAtLeast(track.time, from - track.offset); i < track.time.length; i++) {
-    const p = track.positions[i], t = track.time[i] + track.offset;
+    const p = track.positions[i],
+      t = track.time[i] + track.offset;
     if (t > to) break;
     if (!p || t < from) continue;
     if (t - last > limit) out.push([]);
@@ -23,10 +24,12 @@ export function pathWithin(track: Track, from: number, to: number): LonLat[][] {
 /** Latest recorded position at a moment, or null while the device had none. */
 export function positionAt(track: Track, moment: number): LonLat | null {
   const t = moment - track.offset;
-  let lo = 0, hi = track.time.length;
+  let lo = 0,
+    hi = track.time.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (track.time[mid] <= t) lo = mid + 1; else hi = mid;
+    if (track.time[mid] <= t) lo = mid + 1;
+    else hi = mid;
   }
   const limit = gapLimit(track.time);
   for (let i = lo - 1; i >= 0 && t - track.time[i] <= limit; i--) {

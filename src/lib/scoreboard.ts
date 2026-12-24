@@ -5,7 +5,11 @@ import { KINDS, score, type Section, type Surroundings } from './sections';
 import type { Track } from './types';
 
 export type Place = Surroundings | 'all';
-export interface PlaceScore { median: number; p95: number; /** Share of the time without signal, 0 to 1. */ lost: number }
+export interface PlaceScore {
+  median: number;
+  p95: number;
+  /** Share of the time without signal, 0 to 1. */ lost: number;
+}
 /** One device's result in one workout. */
 export interface Score {
   /** Position of its file in the workout. */
@@ -30,14 +34,21 @@ export function scoreWorkout(tracks: Track[], route: Route | null, sections: Sec
     const add = (place: Place, spans: Span[]) => {
       const { errors, lost } = score(track, values, spans);
       const seconds = spans.reduce((n, [a, b]) => n + b - a, 0);
-      if (errors && seconds) places[place] = { median: errors.median, p95: errors.p95, lost: Math.min(1, lost / seconds) };
+      if (errors && seconds)
+        places[place] = { median: errors.median, p95: errors.p95, lost: Math.min(1, lost / seconds) };
     };
     // From a device's own first fix to its last: a late start is not a signal fault here.
     const on = track.time.filter((_, i) => track.positions[i]).map((t) => t + track.offset);
     const own: Span = [on[0], on[on.length - 1]];
     add('all', [own]);
     for (const kind of KINDS) {
-      add(kind, sections.filter((s) => s.kind === kind).map((s): Span => [Math.max(s.from, own[0]), Math.min(s.to, own[1])]).filter(([a, b]) => b > a));
+      add(
+        kind,
+        sections
+          .filter((s) => s.kind === kind)
+          .map((s): Span => [Math.max(s.from, own[0]), Math.min(s.to, own[1])])
+          .filter(([a, b]) => b > a),
+      );
     }
     return places.all ? [{ file, model: modelOf(track), mode: track.mode.trim(), places }] : [];
   });
@@ -73,7 +84,13 @@ export function standings(workouts: Score[][], place: Place): Standing[] {
       here.set(key, entry);
     }
     const averaged = [...here].map(([key, e]) => ({
-      key, ...e, result: { median: mean(e.results.map((r) => r.median)), p95: mean(e.results.map((r) => r.p95)), lost: mean(e.results.map((r) => r.lost)) },
+      key,
+      ...e,
+      result: {
+        median: mean(e.results.map((r) => r.median)),
+        p95: mean(e.results.map((r) => r.p95)),
+        lost: mean(e.results.map((r) => r.lost)),
+      },
     }));
     for (const e of averaged) {
       const group = groups.get(e.key) ?? { model: e.model, mode: e.mode, perWorkout: [], gaps: [] };
@@ -83,12 +100,20 @@ export function standings(workouts: Score[][], place: Place): Standing[] {
       groups.set(e.key, group);
     }
   }
-  return [...groups.values()].map(({ model, mode, perWorkout, gaps }) => {
-    const medians = perWorkout.map((r) => r.median);
-    return {
-      model, mode, workouts: perWorkout.length, median: mean(medians), p95: mean(perWorkout.map((r) => r.p95)),
-      lost: mean(perWorkout.map((r) => r.lost)), best: Math.min(...medians), worst: Math.max(...medians),
-      againstOthers: gaps.length ? mean(gaps) : null,
-    };
-  }).sort((a, b) => a.median - b.median);
+  return [...groups.values()]
+    .map(({ model, mode, perWorkout, gaps }) => {
+      const medians = perWorkout.map((r) => r.median);
+      return {
+        model,
+        mode,
+        workouts: perWorkout.length,
+        median: mean(medians),
+        p95: mean(perWorkout.map((r) => r.p95)),
+        lost: mean(perWorkout.map((r) => r.lost)),
+        best: Math.min(...medians),
+        worst: Math.max(...medians),
+        againstOthers: gaps.length ? mean(gaps) : null,
+      };
+    })
+    .sort((a, b) => a.median - b.median);
 }

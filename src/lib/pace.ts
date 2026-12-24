@@ -21,13 +21,17 @@ export interface PaceResult {
 }
 
 /** Below this a device is showing a stop; above the second it is clearly moving. In km/h. */
-const STOPPED = 1.5, MOVING = 4;
-const WINDOW = 15, SIDE = 7, ENOUGH = 60;
+const STOPPED = 1.5,
+  MOVING = 4;
+const WINDOW = 15,
+  SIDE = 7,
+  ENOUGH = 60;
 /** A real stop explains zeros this many seconds around it, because devices react late. */
 const NEAR_STOP = 15;
 
 /** A wheel sensor or trainer measured the speed, so it says nothing about the device's GPS. */
-export const speedSensor = (t: Track): Sensor | null => t.sensors.find((s) => ['speed', 'speedCadence', 'trainer'].includes(s.kind)) ?? null;
+export const speedSensor = (t: Track): Sensor | null =>
+  t.sensors.find((s) => ['speed', 'speedCadence', 'trainer'].includes(s.kind)) ?? null;
 export const footSensor = (t: Track): Sensor | null => t.sensors.find((s) => s.kind === 'foot') ?? null;
 
 /** The chosen reference, or else a device with its own speed sensor. */
@@ -49,7 +53,8 @@ export function jitter(track: Track): number | null {
   speed.forEach((v, i) => {
     if (v === null || calm[i]! < MOVING) return;
     // At the edge of a gap the average leans to one side.
-    if (i < SIDE || i + SIDE >= speed.length || track.time[i + SIDE] - track.time[i - SIDE] > 2 * WINDOW) return;
+    if (i < SIDE || i + SIDE >= speed.length || track.time[i + SIDE] - track.time[i - SIDE] > 2 * WINDOW)
+      return;
     off.push((Math.abs(v - calm[i]!) / calm[i]!) * 100);
   });
   return off.length >= ENOUGH ? middle(off) : null;
@@ -58,8 +63,18 @@ export function jitter(track: Track): number | null {
 export function falseStops(reference: Track, track: Track, span: Span): { count: number; seconds: number } {
   const data = pairs(reference, track, 'speed', span);
   const halts = data.filter((p) => p.reference < MOVING).map((p) => p.time);
-  let count = 0, seconds = 0, run = 0, last = -Infinity, h = 0;
-  const close = () => { if (run >= 3) { count++; seconds += run; } run = 0; };
+  let count = 0,
+    seconds = 0,
+    run = 0,
+    last = -Infinity,
+    h = 0;
+  const close = () => {
+    if (run >= 3) {
+      count++;
+      seconds += run;
+    }
+    run = 0;
+  };
   for (const p of data) {
     while (h < halts.length && halts[h] < p.time - NEAR_STOP) h++;
     const real = h < halts.length && halts[h] <= p.time + NEAR_STOP;
@@ -74,7 +89,8 @@ export function falseStops(reference: Track, track: Track, span: Span): { count:
 export function paceResult(track: Track, reference: Track | null): PaceResult | null {
   const own = jitter(track);
   if (!reference || reference === track) return own === null ? null : { jitter: own, against: null };
-  const a = timeBounds([reference]), b = timeBounds([track]);
+  const a = timeBounds([reference]),
+    b = timeBounds([track]);
   const shared: Span = [Math.max(a[0], b[0]), Math.min(a[1], b[1])];
   const data = pairs(reference, track, 'speed', shared).filter((p) => p.reference >= MOVING);
   const stats = agreement(data);
@@ -83,9 +99,11 @@ export function paceResult(track: Track, reference: Track | null): PaceResult | 
   return {
     jitter: own,
     against: {
-      error: (stats.meanAbsoluteError / average) * 100, bias: (stats.bias / average) * 100,
+      error: (stats.meanAbsoluteError / average) * 100,
+      bias: (stats.bias / average) * 100,
       delay: responseLag(track, reference, 'speed', shared)?.seconds ?? null,
-      stops: falseStops(reference, track, shared), hours: (shared[1] - shared[0]) / 3600,
+      stops: falseStops(reference, track, shared),
+      hours: (shared[1] - shared[0]) / 3600,
     },
   };
 }

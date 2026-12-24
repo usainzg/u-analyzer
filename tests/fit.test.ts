@@ -47,12 +47,36 @@ describe('own FIT reader', () => {
   });
   it('reads what the SDK writes: names, enhanced fields, Bluetooth sensors, battery', () => {
     const at = (i: number) => new Date((T0 + i) * 1000);
-    const r = parseFit(encode([
-      [Profile.MesgNum.FILE_ID, { type: 'activity', manufacturer: 'garmin', product: 4315, timeCreated: at(0) }],
-      [Profile.MesgNum.DEVICE_INFO, { timestamp: at(0), deviceIndex: 1, sourceType: 'bluetoothLowEnergy', deviceType: 1, serialNumber: 77, manufacturer: 'polarElectro' }],
-      ...[0, 1].map((i): [number, Record<string, unknown>] => [Profile.MesgNum.RECORD, { timestamp: at(i), enhancedSpeed: 5, enhancedAltitude: -20.4, cadence: 80, fractionalCadence: 0.5 }]),
-      [Profile.MesgNum.SPORT, { sport: 'hiking' }],
-    ]));
+    const r = parseFit(
+      encode([
+        [
+          Profile.MesgNum.FILE_ID,
+          { type: 'activity', manufacturer: 'garmin', product: 4315, timeCreated: at(0) },
+        ],
+        [
+          Profile.MesgNum.DEVICE_INFO,
+          {
+            timestamp: at(0),
+            deviceIndex: 1,
+            sourceType: 'bluetoothLowEnergy',
+            deviceType: 1,
+            serialNumber: 77,
+            manufacturer: 'polarElectro',
+          },
+        ],
+        ...[0, 1].map((i): [number, Record<string, unknown>] => [
+          Profile.MesgNum.RECORD,
+          {
+            timestamp: at(i),
+            enhancedSpeed: 5,
+            enhancedAltitude: -20.4,
+            cadence: 80,
+            fractionalCadence: 0.5,
+          },
+        ]),
+        [Profile.MesgNum.SPORT, { sport: 'hiking' }],
+      ]),
+    );
     expect(r.device).toBe('Garmin Forerunner 965');
     expect(r.sport).toBe('hiking');
     expect(r.sensors).toEqual([{ key: 'serial:heartRate:77', kind: 'heartRate', detail: 'Polar 77' }]);
@@ -61,30 +85,85 @@ describe('own FIT reader', () => {
     expect(r.channels.cadence![0]).toBeCloseTo(161);
   });
   it('reads the battery of a Suunto watch, which reports it with the device, without repeating its brand', () => {
-    const at = (i: number) => new Date((T0 + i) * 1000), watch = { manufacturer: 'suunto', product: 66, productName: 'Suunto Race 2' };
-    const file = (extra: [number, Record<string, unknown>][]) => parseFit(encode([
-      [Profile.MesgNum.FILE_ID, { type: 'activity', ...watch, timeCreated: at(0) }],
-      ...[0, 5400].map((i): [number, Record<string, unknown>] => [Profile.MesgNum.RECORD, { timestamp: at(i), heartRate: 120 }]),
-      ...extra,
-    ]));
-    const levels = [[9, 73], [1656, 72], [3350, 71]].map(([i, batteryLevel]): [number, Record<string, unknown>] => [Profile.MesgNum.DEVICE_INFO, { timestamp: at(i), ...watch, batteryLevel }]);
-    const strap = [0, 5000].map((i): [number, Record<string, unknown>] => [Profile.MesgNum.DEVICE_INFO, { timestamp: at(i), deviceIndex: 1, manufacturer: 'polarElectro', batteryLevel: 50 - i / 1000 }]);
+    const at = (i: number) => new Date((T0 + i) * 1000),
+      watch = { manufacturer: 'suunto', product: 66, productName: 'Suunto Race 2' };
+    const file = (extra: [number, Record<string, unknown>][]) =>
+      parseFit(
+        encode([
+          [Profile.MesgNum.FILE_ID, { type: 'activity', ...watch, timeCreated: at(0) }],
+          ...[0, 5400].map((i): [number, Record<string, unknown>] => [
+            Profile.MesgNum.RECORD,
+            { timestamp: at(i), heartRate: 120 },
+          ]),
+          ...extra,
+        ]),
+      );
+    const levels = [
+      [9, 73],
+      [1656, 72],
+      [3350, 71],
+    ].map(([i, batteryLevel]): [number, Record<string, unknown>] => [
+      Profile.MesgNum.DEVICE_INFO,
+      { timestamp: at(i), ...watch, batteryLevel },
+    ]);
+    const strap = [0, 5000].map((i): [number, Record<string, unknown>] => [
+      Profile.MesgNum.DEVICE_INFO,
+      { timestamp: at(i), deviceIndex: 1, manufacturer: 'polarElectro', batteryLevel: 50 - i / 1000 },
+    ]);
     const r = file([...levels, ...strap]);
     expect(r.device).toBe('Suunto Race 2');
     expect(r.battery).toEqual({ time: [T0 + 9, T0 + 1656, T0 + 3350], level: [73, 72, 71] });
     expect(file(strap).battery).toBeNull();
   });
   it('handles compressed times, big-endian values and third-party fields', () => {
-    const t = T0 - FIT_EPOCH, big = [24, 16, 8, 0].map((s) => (t >>> s) & 255);
-    const { rows, damaged } = readFit(wrap([
-      0x60, 0, 1, 0, 20, 2, 253, 4, 0x86, 7, 2, 0x84, 1, 0, 3, 0, // big-endian, plus a 3-byte third-party field
-      0x00, ...big, 1, 44, 9, 9, 9,
-      0x41, 0, 0, 20, 0, 1, 3, 1, 2,
-      0x80 | (1 << 5) | ((t + 2) & 31), 150,
-      0x80 | (1 << 5) | ((t + 33) & 31), 151, // the five-bit clock has wrapped round
-    ]));
+    const t = T0 - FIT_EPOCH,
+      big = [24, 16, 8, 0].map((s) => (t >>> s) & 255);
+    const { rows, damaged } = readFit(
+      wrap([
+        0x60,
+        0,
+        1,
+        0,
+        20,
+        2,
+        253,
+        4,
+        0x86,
+        7,
+        2,
+        0x84,
+        1,
+        0,
+        3,
+        0, // big-endian, plus a 3-byte third-party field
+        0x00,
+        ...big,
+        1,
+        44,
+        9,
+        9,
+        9,
+        0x41,
+        0,
+        0,
+        20,
+        0,
+        1,
+        3,
+        1,
+        2,
+        0x80 | (1 << 5) | ((t + 2) & 31),
+        150,
+        0x80 | (1 << 5) | ((t + 33) & 31),
+        151, // the five-bit clock has wrapped round
+      ]),
+    );
     expect(damaged).toBe(false);
-    expect(rows.get(MESSAGE.record)).toEqual([{ 253: t, 7: 300 }, { 253: t + 2, 3: 150 }, { 253: t + 33, 3: 151 }]);
+    expect(rows.get(MESSAGE.record)).toEqual([
+      { 253: t, 7: 300 },
+      { 253: t + 2, 3: 150 },
+      { 253: t + 33, 3: 151 },
+    ]);
   });
   it('keeps what comes before the damage, and never hangs or crashes', async () => {
     const whole = await sampleFiles()[0].arrayBuffer();
@@ -93,12 +172,23 @@ describe('own FIT reader', () => {
     for (let cut = 0; cut < 400; cut++) readFit(whole.slice(0, cut));
     for (let seed = 1; seed < 200; seed++) {
       const broken = bytes.slice(0, 3000);
-      for (let i = 0; i < 20; i++) broken[14 + ((seed * 7919 + i * 104729) % 2986)] = (seed * 31 + i * 17) & 255;
+      for (let i = 0; i < 20; i++)
+        broken[14 + ((seed * 7919 + i * 104729) % 2986)] = (seed * 31 + i * 17) & 255;
       readFit(broken.buffer);
     }
   });
   it('reads joined files', () => {
-    const one = (i: number) => writeFit([{ message: MESSAGE.record, columns: [[253, 'uint32'], [3, 'uint8']], rows: [[T0 - FIT_EPOCH + i, 100 + i]] }]);
+    const one = (i: number) =>
+      writeFit([
+        {
+          message: MESSAGE.record,
+          columns: [
+            [253, 'uint32'],
+            [3, 'uint8'],
+          ],
+          rows: [[T0 - FIT_EPOCH + i, 100 + i]],
+        },
+      ]);
     const joined = new Uint8Array([...one(0), ...one(1)]);
     expect(parseFit(joined.buffer).channels.heartRate).toEqual([100, 101]);
   });
@@ -106,7 +196,8 @@ describe('own FIT reader', () => {
     const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
     const types = Profile.types as unknown as Record<string, Record<number, string>>;
     for (const [n, name] of Object.entries(SPORTS)) expect(types.sport[+n]).toBe(name);
-    for (const [n, name] of Object.entries(MAKERS)) expect(plain(types.manufacturer[+n])).toContain(plain(name));
+    for (const [n, name] of Object.entries(MAKERS))
+      expect(plain(types.manufacturer[+n])).toContain(plain(name));
     for (const [n, name] of Object.entries(GARMIN)) {
       const model = plain(name.replace('Forerunner', 'fr').match(/^[A-Za-z]+( \d+)?/)![0]);
       expect(plain(types.garminProduct[+n]).replace('gen', ''), name).toContain(model);

@@ -6,7 +6,10 @@ const PREFERENCE: Channel[] = ['power', 'speed', 'heartRate', 'cadence', 'elevat
 const NEAR = 120;
 const MIN_POINTS = 60;
 
-export interface OffsetSuggestion { offset: number; source: Channel | 'position' }
+export interface OffsetSuggestion {
+  offset: number;
+  source: Channel | 'position';
+}
 
 /** One value per second, holding the last sample briefly. Used for matching only, never shown. */
 export function perSecond(r: Recording, channel: Channel): Float64Array {
@@ -22,17 +25,30 @@ export function perSecond(r: Recording, channel: Channel): Float64Array {
 
 /** Pearson correlation of a[i] with b[i - shift]; needs half of the shorter signal to overlap. */
 function correlate(a: Float64Array, b: Float64Array, shift: number): number {
-  const from = Math.max(0, shift), to = Math.min(a.length, b.length + shift);
+  const from = Math.max(0, shift),
+    to = Math.min(a.length, b.length + shift);
   const needed = Math.max(MIN_POINTS, Math.min(a.length, b.length) / 2);
   if (to - from < needed) return -1;
-  let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+  let n = 0,
+    sa = 0,
+    sb = 0,
+    saa = 0,
+    sbb = 0,
+    sab = 0;
   for (let i = from; i < to; i++) {
-    const x = a[i], y = b[i - shift];
+    const x = a[i],
+      y = b[i - shift];
     if (x !== x || y !== y) continue;
-    n++; sa += x; sb += y; saa += x * x; sbb += y * y; sab += x * y;
+    n++;
+    sa += x;
+    sb += y;
+    saa += x * x;
+    sbb += y * y;
+    sab += x * y;
   }
   if (n < needed) return -1;
-  const va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n;
+  const va = saa - (sa * sa) / n,
+    vb = sbb - (sb * sb) / n;
   return va > 1e-9 && vb > 1e-9 ? (sab - (sa * sb) / n) / Math.sqrt(va * vb) : -1;
 }
 
@@ -44,7 +60,8 @@ export function suggestOffset(track: Track, reference: Track): OffsetSuggestion 
 
   const channel = PREFERENCE.find((c) => track.channels[c] && reference.channels[c]);
   if (!channel) return null;
-  const a = perSecond(reference, channel), b = perSecond(track, channel);
+  const a = perSecond(reference, channel),
+    b = perSecond(track, channel);
   // shift = track start relative to reference start, in the reference's displayed time.
   const base = track.time[0] - reference.time[0] - reference.offset;
 

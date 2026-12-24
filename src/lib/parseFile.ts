@@ -10,7 +10,8 @@ export async function parseFile(file: Blob): Promise<Recording> {
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
     return parseFile(await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).blob());
   }
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error('This is a ZIP archive. Unzip it and add the file inside.');
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b)
+    throw new Error('This is a ZIP archive. Unzip it and add the file inside.');
   if (isFit(buffer)) return parseFit(buffer);
   const source = new TextDecoder().decode(buffer);
   if (/^\uFEFF?\s*</.test(source)) return parseXml(source);

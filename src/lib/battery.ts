@@ -2,7 +2,8 @@ import type { ChartData } from './series';
 import type { Track } from './types';
 
 /** Levels typed in by hand, when there are both. */
-const typedLevels = ({ batteryStart: a, batteryEnd: b }: Track): [number, number] | null => (typeof a === 'number' && typeof b === 'number' ? [a, b] : null);
+const typedLevels = ({ batteryStart: a, batteryEnd: b }: Track): [number, number] | null =>
+  typeof a === 'number' && typeof b === 'number' ? [a, b] : null;
 
 /** Whether there is a line to draw for this device. */
 export const hasLevels = (t: Track) => t.battery !== null || typedLevels(t) !== null;
@@ -19,20 +20,28 @@ export function batteryData(tracks: Track[]): ChartData {
     if (!typedLevels(t)) for (const s of t.battery!.time) axis.add(s + t.offset);
   }
   const x = [...axis].sort((a, b) => a - b);
-  return [x, ...tracks.map((t) => {
-    const typed = typedLevels(t);
-    if (typed) {
-      const from = t.time[0] + t.offset, to = t.time[t.time.length - 1] + t.offset;
-      return x.map((moment) => (moment < from || moment > to ? null : typed[0] + ((typed[1] - typed[0]) * (moment - from)) / (to - from || 1)));
-    }
-    const { time, level } = t.battery!;
-    const end = Math.max(t.time[t.time.length - 1], time[time.length - 1]) + t.offset;
-    let i = -1;
-    return x.map((moment) => {
-      while (i + 1 < time.length && time[i + 1] + t.offset <= moment) i++;
-      return i < 0 || moment > end ? null : level[i];
-    });
-  })];
+  return [
+    x,
+    ...tracks.map((t) => {
+      const typed = typedLevels(t);
+      if (typed) {
+        const from = t.time[0] + t.offset,
+          to = t.time[t.time.length - 1] + t.offset;
+        return x.map((moment) =>
+          moment < from || moment > to
+            ? null
+            : typed[0] + ((typed[1] - typed[0]) * (moment - from)) / (to - from || 1),
+        );
+      }
+      const { time, level } = t.battery!;
+      const end = Math.max(t.time[t.time.length - 1], time[time.length - 1]) + t.offset;
+      let i = -1;
+      return x.map((moment) => {
+        while (i + 1 < time.length && time[i + 1] + t.offset <= moment) i++;
+        return i < 0 || moment > end ? null : level[i];
+      });
+    }),
+  ];
 }
 
 const MIN_SPAN = 600;
@@ -60,8 +69,11 @@ export interface BatteryResult {
 }
 
 /** Several recordings of one device as one: everything used, over all the hours. */
-export function pool(results: Pick<BatteryResult, 'perHour' | 'hours'>[]): Pick<BatteryResult, 'perHour' | 'margin' | 'hours'> {
-  const hours = results.reduce((n, r) => n + r.hours, 0), used = results.reduce((n, r) => n + r.perHour * r.hours, 0);
+export function pool(
+  results: Pick<BatteryResult, 'perHour' | 'hours'>[],
+): Pick<BatteryResult, 'perHour' | 'margin' | 'hours'> {
+  const hours = results.reduce((n, r) => n + r.hours, 0),
+    used = results.reduce((n, r) => n + r.perHour * r.hours, 0);
   // Rounding errs up as often as down, so the doubt grows more slowly than the number of recordings.
   return { hours, perHour: used / hours, margin: Math.sqrt(results.length) / hours };
 }
@@ -80,12 +92,19 @@ export interface BatteryVerdict {
 export function batteryVerdict(rates: Pick<BatteryResult, 'perHour' | 'margin'>[]): BatteryVerdict | null {
   if (rates.length < 2) return null;
   const [best, next] = rates.map((_, i) => i).sort((a, b) => rates[a].perHour - rates[b].perHour);
-  const gap = rates[next].perHour - rates[best].perHour, hours = gap > 0 ? 2 / gap : Infinity;
-  return { best, next, clear: gap > rates[best].margin + rates[next].margin, needed: hours <= 48 ? Math.ceil(hours) : null };
+  const gap = rates[next].perHour - rates[best].perHour,
+    hours = gap > 0 ? 2 / gap : Infinity;
+  return {
+    best,
+    next,
+    clear: gap > rates[best].margin + rates[next].margin,
+    needed: hours <= 48 ? Math.ceil(hours) : null,
+  };
 }
 
 /** Hours of battery life a maker could promise, or null for anything else. */
-export const readClaim = (v: unknown): number | null => (typeof v === 'number' && v >= 1 && v <= 5000 ? Math.round(v) : null);
+export const readClaim = (v: unknown): number | null =>
+  typeof v === 'number' && v >= 1 && v <= 5000 ? Math.round(v) : null;
 
 /** Levels typed in by hand win over the file, because many files have none. */
 export function batteryResult(track: Track): BatteryResult | null {
@@ -93,7 +112,8 @@ export function batteryResult(track: Track): BatteryResult | null {
   if (typeof a === 'number' && typeof b === 'number') {
     const span = track.time[track.time.length - 1] - track.time[0];
     if (span < MIN_SPAN || a <= b) return null;
-    const hours = span / 3600, perHour = (a - b) / hours;
+    const hours = span / 3600,
+      perHour = (a - b) / hours;
     return { start: a, end: b, hours, perHour, margin: 1 / hours, fullHours: 100 / perHour, typed: true };
   }
   const use = battery && batteryUse(track);
@@ -108,7 +128,9 @@ export function batteryResult(track: Track): BatteryResult | null {
  * added together: leaving them out would make every device look thirstier than it is.
  */
 export function batteryFlat(track: Track): number | null {
-  const typed = typedLevels(track), time = typed ? track.time : track.battery?.time, level = typed ?? track.battery?.level;
+  const typed = typedLevels(track),
+    time = typed ? track.time : track.battery?.time,
+    level = typed ?? track.battery?.level;
   if (!time || !level || level.some((v) => v !== level[0])) return null;
   const span = time[time.length - 1] - time[0];
   return span < MIN_SPAN ? null : span / 3600;
@@ -117,12 +139,20 @@ export function batteryFlat(track: Track): number | null {
 /** Why there is no battery result, in words, or null when there is one. */
 export function batteryGap(track: Track): string | null {
   if (batteryResult(track)) return null;
-  const { batteryStart: a, batteryEnd: b, battery } = track, span = track.time[track.time.length - 1] - track.time[0];
+  const { batteryStart: a, batteryEnd: b, battery } = track,
+    span = track.time[track.time.length - 1] - track.time[0];
   const typed = typeof a === 'number' && typeof b === 'number';
-  if (!typed && !battery) return typeof a === 'number' ? 'Now type the level at the end' : typeof b === 'number' ? 'Now type the level at the start' : 'Type both levels';
-  const time = battery?.time ?? [], seconds = typed ? span : time[time.length - 1] - time[0];
+  if (!typed && !battery)
+    return typeof a === 'number'
+      ? 'Now type the level at the end'
+      : typeof b === 'number'
+        ? 'Now type the level at the start'
+        : 'Type both levels';
+  const time = battery?.time ?? [],
+    seconds = typed ? span : time[time.length - 1] - time[0];
   if (seconds < MIN_SPAN) return 'Needs at least 10 minutes';
-  const from = typed ? a : battery!.level[0], to = typed ? b : battery!.level[battery!.level.length - 1];
+  const from = typed ? a : battery!.level[0],
+    to = typed ? b : battery!.level[battery!.level.length - 1];
   if (to > from) return typed ? 'The end is higher than the start' : 'It was charging';
   // Whole percents hide any drop smaller than one.
   return to === from ? `No drop seen, so under ${(3600 / seconds).toFixed(1)}% per hour` : 'It was charging';
@@ -136,12 +166,23 @@ export interface Projection {
 }
 
 /** How long a charge would last at the measured rate, assuming it stays the same. */
-export function project({ perHour, margin }: Pick<BatteryResult, 'perHour' | 'margin'>, from = 100): Projection {
-  return { hours: from / perHour, low: from / (perHour + margin), high: perHour > margin ? from / (perHour - margin) : null };
+export function project(
+  { perHour, margin }: Pick<BatteryResult, 'perHour' | 'margin'>,
+  from = 100,
+): Projection {
+  return {
+    hours: from / perHour,
+    low: from / (perHour + margin),
+    high: perHour > margin ? from / (perHour - margin) : null,
+  };
 }
 
 /** Percent left after some hours, with its range. */
-export function levelAfter({ perHour, margin }: Pick<BatteryResult, 'perHour' | 'margin'>, from: number, hours: number) {
+export function levelAfter(
+  { perHour, margin }: Pick<BatteryResult, 'perHour' | 'margin'>,
+  from: number,
+  hours: number,
+) {
   const at = (rate: number) => Math.max(0, from - Math.max(0, rate) * hours);
   return { level: at(perHour), low: at(perHour + margin), high: at(perHour - margin) };
 }

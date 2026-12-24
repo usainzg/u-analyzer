@@ -1,8 +1,11 @@
 import { CHANNELS, type Channel, type Recording } from './types';
 
-export type Sample = { time: number; lat?: number | null; lon?: number | null; accuracy?: number | null } & Partial<
-  Record<Channel, number | null | undefined>
->;
+export type Sample = {
+  time: number;
+  lat?: number | null;
+  lon?: number | null;
+  accuracy?: number | null;
+} & Partial<Record<Channel, number | null | undefined>>;
 
 export const isFootSport = (sport: string | null) => /run|walk|hik/i.test(sport ?? '');
 
@@ -11,7 +14,8 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 /** Sort samples, merge those sharing a second, and drop channels that hold no data. */
 export function buildRecording(
   samples: Sample[],
-  meta: Pick<Recording, 'format' | 'device' | 'sport'> & Partial<Pick<Recording, 'sensors' | 'battery' | 'firmware'>>,
+  meta: Pick<Recording, 'format' | 'device' | 'sport'> &
+    Partial<Pick<Recording, 'sensors' | 'battery' | 'firmware'>>,
 ): Recording {
   const bySecond = new Map<number, Sample>();
   for (const s of samples) {
@@ -25,7 +29,10 @@ export function buildRecording(
     bySecond.set(time, merged);
   }
   const rows = [...bySecond.values()].sort((a, b) => a.time - b.time);
-  if (rows.length < 2) throw new Error('No timestamped data points were found in this file. If it is a planned route, load it as a known route in the GPS tab.');
+  if (rows.length < 2)
+    throw new Error(
+      'No timestamped data points were found in this file. If it is a planned route, load it as a known route in the GPS tab.',
+    );
 
   const channels: Recording['channels'] = {};
   for (const c of CHANNELS) {

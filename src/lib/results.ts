@@ -38,13 +38,22 @@ export interface DeviceResult extends Score {
   wear?: Wear | null;
 }
 
-export interface Setup { route: Route | null; sections: Section[]; lapLine: LatLon | null; heartSlot: number | null; speedSlot: number | null }
+export interface Setup {
+  route: Route | null;
+  sections: Section[];
+  lapLine: LatLon | null;
+  heartSlot: number | null;
+  speedSlot: number | null;
+}
 
 const middle = (v: number[]) => (v.length ? middleOf(v) : null);
 
 type GpsResult = Pick<DeviceResult, 'file' | 'model' | 'mode' | 'places' | 'route' | 'claimed'>;
 
-export function measureGps(tracks: Track[], { route, sections, lapLine }: Pick<Setup, 'route' | 'sections' | 'lapLine'>): GpsResult[] {
+export function measureGps(
+  tracks: Track[],
+  { route, sections, lapLine }: Pick<Setup, 'route' | 'sections' | 'lapLine'>,
+): GpsResult[] {
   const scores = new Map(scoreWorkout(tracks, route, sections).map((s) => [s.file, s]));
   // One device times the laps, so all are judged on the same ones.
   const timer = tracks.find(hasGps);
@@ -63,34 +72,63 @@ export function measureElevation(tracks: Track[], route: Route | null): Map<Trac
   // One device says when a place is passed again, so all are judged at the same moments.
   const guide = tracks.find(hasGps);
   const again = guide ? remember(guide.positions, 'revisits', [guide.offset], () => revisits(guide)) : [];
-  return new Map(able.flatMap((t) => {
-    const found = remember(t.positions, 'elevation', [t.offset, ...span, again, route?.points, route?.elevations], () => elevationResult(t, span, again, route));
-    return found ? [[t, found] as const] : [];
-  }));
+  return new Map(
+    able.flatMap((t) => {
+      const found = remember(
+        t.positions,
+        'elevation',
+        [t.offset, ...span, again, route?.points, route?.elevations],
+        () => elevationResult(t, span, again, route),
+      );
+      return found ? [[t, found] as const] : [];
+    }),
+  );
 }
 
-export function measureHeart(tracks: Track[], slot: number | null): { reference: Track | null; results: Map<Track, HeartResult> } {
+export function measureHeart(
+  tracks: Track[],
+  slot: number | null,
+): { reference: Track | null; results: Map<Track, HeartResult> } {
   const reference = heartReference(tracks, slot);
   if (!reference) return { reference, results: new Map() };
   const others = tracks.filter((t) => t !== reference && t.channels.heartRate);
   return {
     reference,
-    results: new Map(others.flatMap((t) => {
-      const on = [t.offset, reference.positions, reference.offset, ...tracks.flatMap((x) => [x.positions, x.offset])];
-      const found = remember(t.positions, 'heart', on, () => heartResult(reference, t, tracks));
-      return found ? [[t, found] as const] : [];
-    })),
+    results: new Map(
+      others.flatMap((t) => {
+        const on = [
+          t.offset,
+          reference.positions,
+          reference.offset,
+          ...tracks.flatMap((x) => [x.positions, x.offset]),
+        ];
+        const found = remember(t.positions, 'heart', on, () => heartResult(reference, t, tracks));
+        return found ? [[t, found] as const] : [];
+      }),
+    ),
   };
 }
 
-export function measurePace(tracks: Track[], slot: number | null): { reference: Track | null; results: Map<Track, PaceResult> } {
+export function measurePace(
+  tracks: Track[],
+  slot: number | null,
+): { reference: Track | null; results: Map<Track, PaceResult> } {
   const reference = paceReference(tracks, slot);
   return {
     reference,
-    results: new Map(tracks.filter((t) => t.channels.speed).flatMap((t) => {
-      const found = remember(t.positions, 'pace', [t.channels.speed, t.offset, reference?.positions, reference?.offset], () => paceResult(t, reference));
-      return found ? [[t, found] as const] : [];
-    })),
+    results: new Map(
+      tracks
+        .filter((t) => t.channels.speed)
+        .flatMap((t) => {
+          const found = remember(
+            t.positions,
+            'pace',
+            [t.channels.speed, t.offset, reference?.positions, reference?.offset],
+            () => paceResult(t, reference),
+          );
+          return found ? [[t, found] as const] : [];
+        }),
+    ),
   };
 }
 
@@ -104,8 +142,8 @@ export function measureWorkout(tracks: Track[], setup: Setup): DeviceResult[] {
     firmware: track.firmware ?? null,
     elevation: elevation.get(track) ?? null,
     // A paired strap's result belongs to the strap, not to the device that recorded it.
-    heart: heartSensor(track) ? null : heart.get(track) ?? null,
-    pace: speedSensor(track) ? null : pace.get(track) ?? null,
+    heart: heartSensor(track) ? null : (heart.get(track) ?? null),
+    pace: speedSensor(track) ? null : (pace.get(track) ?? null),
     battery: batteryResult(track),
     batteryFlat: batteryFlat(track),
     ...(track.batteryClaim && { batteryClaim: track.batteryClaim }),

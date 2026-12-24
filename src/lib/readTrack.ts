@@ -10,7 +10,8 @@ export function nameFor(fileName: string, device: string | null): string {
 
 /** Two devices of the same model still need telling apart. */
 export function unlike(name: string, taken: string[]): string {
-  let n = 1, out = name;
+  let n = 1,
+    out = name;
   while (taken.includes(out)) out = `${name} (${++n})`;
   return out;
 }
@@ -18,11 +19,18 @@ export function unlike(name: string, taken: string[]): string {
 export async function readTrack(source: Blob, fileName: string, settings?: TrackSettings): Promise<Track> {
   const recording = await parseFile(source);
   return {
-    ...recording, id: crypto.randomUUID(), fileName, source,
+    ...recording,
+    id: crypto.randomUUID(),
+    fileName,
+    source,
     name: nameFor(fileName, recording.device),
-    slot: -1, offset: 0, hidden: [], leftOnly: false,
+    slot: -1,
+    offset: 0,
+    hidden: [],
+    leftOnly: false,
     ...settings,
     // Missing from workouts saved before the scoreboard existed.
-    model: settings?.model ?? '', mode: settings?.mode ?? '',
+    model: settings?.model ?? '',
+    mode: settings?.mode ?? '',
   };
 }

@@ -4,6 +4,14 @@ import { lazy } from 'react';
 export const loadMap = () => import('./TrackMap');
 
 /** Starting the first map can hold up the page, so let the charts appear before it. */
-const painted = () => new Promise<void>((done) => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 500); });
+const painted = () =>
+  new Promise<void>((done) => {
+    requestAnimationFrame(() => setTimeout(done));
+    setTimeout(done, 500);
+  });
 
-export const TrackMap = lazy(async () => { const map = await loadMap(); await painted(); return map; });
+export const TrackMap = lazy(async () => {
+  const map = await loadMap();
+  await painted();
+  return map;
+});

@@ -20,7 +20,10 @@ export function projector([lat0, lon0]: LatLon) {
 const firstFix = (t: Track) => t.positions.find((p) => p !== null) ?? null;
 export const hasGps = (t: Track) => firstFix(t) !== null;
 
-interface Fix { time: number; at: Point }
+interface Fix {
+  time: number;
+  at: Point;
+}
 const fixes = (track: Track, project: ReturnType<typeof projector>): Fix[] =>
   track.positions.flatMap((p, i) => (p ? [{ time: track.time[i] + track.offset, at: project(p) }] : []));
 
@@ -43,18 +46,25 @@ export function deviation(reference: Track, track: Track): Values {
     const time = track.time[i] + track.offset;
     const [x, y] = project(p);
     while (start < path.length && path[start].time < time - NEARBY) start++;
-    let best = Infinity, near = false;
+    let best = Infinity,
+      near = false;
     for (let k = start; k + 1 < path.length && path[k].time <= time + NEARBY; k++) {
-      const a = path[k], b = path[k + 1];
+      const a = path[k],
+        b = path[k + 1];
       if (b.time - a.time > limit) continue;
-      const ox = x - a.at[0], oy = y - a.at[1], dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1];
+      const ox = x - a.at[0],
+        oy = y - a.at[1],
+        dx = b.at[0] - a.at[0],
+        dy = b.at[1] - a.at[1];
       let along = dx || dy ? (ox * dx + oy * dy) / (dx * dx + dy * dy) : 0;
       along = along < 0 ? 0 : along > 1 ? 1 : along;
-      const ex = ox - along * dx, ey = oy - along * dy;
+      const ex = ox - along * dx,
+        ey = oy - along * dy;
       best = Math.min(best, ex * ex + ey * ey);
     }
     // With no reference close to this moment there is nothing to judge against.
-    for (let k = start; k < path.length && k < start + 200 && path[k].time <= time + limit && !near; k++) near = path[k].time >= time - limit;
+    for (let k = start; k < path.length && k < start + 200 && path[k].time <= time + limit && !near; k++)
+      near = path[k].time >= time - limit;
     return near && best < Infinity ? Math.sqrt(best) : null;
   });
 }
@@ -72,7 +82,8 @@ const isInside = (t: number, spans: Span[]) => spans.some(([from, to]) => t >= f
 export function pathLength(track: Track, span: Span): number {
   const points: LatLon[] = [];
   for (let i = firstAtLeast(track.time, span[0] - track.offset - 1); i < track.time.length; i++) {
-    const p = track.positions[i], t = track.time[i] + track.offset;
+    const p = track.positions[i],
+      t = track.time[i] + track.offset;
     if (t > span[1]) break;
     if (p && t >= span[0]) points.push(p);
   }
@@ -91,11 +102,16 @@ export interface ErrorSummary {
 export const MIN_FIXES = 30;
 
 export function summarise(track: Track, values: Values, spans: Span[]): ErrorSummary | null {
-  const inside = ordered(values.filter((v, i): v is number => v !== null && isInside(track.time[i] + track.offset, spans)));
+  const inside = ordered(
+    values.filter((v, i): v is number => v !== null && isInside(track.time[i] + track.offset, spans)),
+  );
   if (inside.length < MIN_FIXES) return null;
   const at = (q: number) => inside[Math.min(inside.length - 1, Math.floor(q * inside.length))];
   return {
-    count: inside.length, median: at(0.5), p95: at(0.95), worst: inside[inside.length - 1],
+    count: inside.length,
+    median: at(0.5),
+    p95: at(0.95),
+    worst: inside[inside.length - 1],
     withinFive: inside.filter((v) => v <= 5).length / inside.length,
   };
 }
@@ -108,25 +124,38 @@ export interface GpsStats extends ErrorSummary {
 }
 
 /** Pass no reference track when judging against a route: it has no times, so lengths cannot be paired. */
-export function gpsStats(reference: Track | null, track: Track, values: Values, [from, to]: Span): GpsStats | null {
+export function gpsStats(
+  reference: Track | null,
+  track: Track,
+  values: Values,
+  [from, to]: Span,
+): GpsStats | null {
   const errors = summarise(track, values, [[from, to]]);
   if (!errors) return null;
   const ends = (t: Track): Span | null => {
     const moments = t.time.map((s) => s + t.offset).filter((s, i) => t.positions[i] && s >= from && s <= to);
     return moments.length ? [moments[0], moments[moments.length - 1]] : null;
   };
-  const a = reference && ends(reference), b = ends(track)!;
+  const a = reference && ends(reference),
+    b = ends(track)!;
   const shared: Span = a ? [Math.max(a[0], b[0]), Math.min(a[1], b[1])] : b;
   const length = pathLength(track, shared);
   const expected = reference ? pathLength(reference, shared) : 0;
   return {
-    ...errors, length,
+    ...errors,
+    length,
     lengthPercent: expected > 100 ? (length / expected - 1) * 100 : null,
     missing: missing(track, (i) => track.positions[i] !== null, [from, to]),
   };
 }
 
-export interface Spot { track: Track; from: number; to: number; peak: number; at: [lon: number, lat: number] }
+export interface Spot {
+  track: Track;
+  from: number;
+  to: number;
+  peak: number;
+  at: [lon: number, lat: number];
+}
 
 /** Stretches beyond the threshold for at least five seconds, joining those less than ten seconds apart. */
 export function worstSpots(track: Track, values: Values, threshold: number, [from, to]: Span): Spot[] {
@@ -142,7 +171,10 @@ export function worstSpots(track: Track, values: Values, threshold: number, [fro
       return;
     }
     current.to = t;
-    if (v > current.peak) { current.peak = v; current.at = [lon, lat]; }
+    if (v > current.peak) {
+      current.peak = v;
+      current.at = [lon, lat];
+    }
   });
   return spots.filter((s) => s.to - s.from >= 5).sort((a, b) => b.peak - a.peak);
 }
@@ -163,13 +195,21 @@ function perSecond(path: Fix[], limit: number): { start: number; at: (Point | nu
   return { start, at };
 }
 
-export interface PositionLag { lag: number; /** Typical metres apart once the lag is removed. */ distance: number }
+export interface PositionLag {
+  lag: number;
+  /** Typical metres apart once the lag is removed. */ distance: number;
+}
 
 /**
  * Seconds by which a device's position trails the reference: the delay at which both are closest
  * at the same moment. Null when the match is poor or the device barely moves.
  */
-export function positionLag(track: Track, reference: Track, reach: number, zones = false): PositionLag | null {
+export function positionLag(
+  track: Track,
+  reference: Track,
+  reach: number,
+  zones = false,
+): PositionLag | null {
   const origin = firstFix(reference);
   if (!origin || !hasGps(track)) return null;
   const project = projector(origin);
@@ -181,13 +221,17 @@ export function positionLag(track: Track, reference: Track, reach: number, zones
   const needed = Math.max(60, shorter / 2);
   const cost = (lag: number) => {
     // Too little in common at this delay, whatever the positions are.
-    const ahead = a.start + lag - b.start, common = Math.min(b.at.length, a.at.length + ahead) - Math.max(0, ahead);
+    const ahead = a.start + lag - b.start,
+      common = Math.min(b.at.length, a.at.length + ahead) - Math.max(0, ahead);
     if (common - 1 + step < needed) return Infinity;
-    let sum = 0, n = 0;
+    let sum = 0,
+      n = 0;
     for (let i = 0; i < b.at.length; i += step) {
-      const p = b.at[i], q = a.at[b.start + i - lag - a.start];
+      const p = b.at[i],
+        q = a.at[b.start + i - lag - a.start];
       if (!p || !q) continue;
-      sum += Math.min(200, Math.hypot(p[0] - q[0], p[1] - q[1])); n++;
+      sum += Math.min(200, Math.hypot(p[0] - q[0], p[1] - q[1]));
+      n++;
     }
     return n * step >= needed ? sum / n : Infinity;
   };

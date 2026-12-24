@@ -10,12 +10,28 @@ export function ResultTable({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => setSaid(''), 2500);
     return () => clearTimeout(timer);
   }, [said]);
-  const copy = () => copyTable(host.current!.querySelector('table')!).then(() => setSaid('Copied'), () => setSaid('This browser refused to copy'));
-  return <>
-    <div className="scroll" ref={host}>{children}</div>
-    <p className="copy">
-      <span className="muted" role="status">{said}</span>
-      <button className="quiet" onClick={() => void copy()} title="Paste it into an article, a document or a spreadsheet">Copy table</button>
-    </p>
-  </>;
+  const copy = () =>
+    copyTable(host.current!.querySelector('table')!).then(
+      () => setSaid('Copied'),
+      () => setSaid('This browser refused to copy'),
+    );
+  return (
+    <>
+      <div className="scroll" ref={host}>
+        {children}
+      </div>
+      <p className="copy">
+        <span className="muted" role="status">
+          {said}
+        </span>
+        <button
+          className="quiet"
+          onClick={() => void copy()}
+          title="Paste it into an article, a document or a spreadsheet"
+        >
+          Copy table
+        </button>
+      </p>
+    </>
+  );
 }

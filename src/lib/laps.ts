@@ -10,7 +10,13 @@ const REACH = 30;
 const MIN_LAP = 150;
 export const MAX_LAPS = 40;
 
-interface Step { from: number; to: number; a: [number, number]; b: [number, number]; travelled: number }
+interface Step {
+  from: number;
+  to: number;
+  a: [number, number];
+  b: [number, number];
+  travelled: number;
+}
 
 function steps(track: Track, origin: LatLon): Step[] {
   const project = projector(origin);
@@ -49,21 +55,33 @@ function crossings(path: Step[], [x, y]: [number, number]): number[] {
   };
   for (let i = 0; i < path.length; i++) {
     const s = path[i];
-    const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], length = Math.hypot(dx, dy);
+    const dx = s.b[0] - s.a[0],
+      dy = s.b[1] - s.a[1],
+      length = Math.hypot(dx, dy);
     const along = Math.min(1, Math.max(0, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / length ** 2));
     const distance = Math.hypot(x - s.a[0] - along * dx, y - s.a[1] - along * dy);
     if (distance > REACH) {
       finish();
       // It takes at least this much travel to come within reach again, so the steps before that cannot matter.
       const next = s.travelled + along * length + distance - REACH - 1;
-      let low = i + 1, high = path.length;
-      while (low < high) { const mid = (low + high) >> 1; if (path[mid].travelled < next) low = mid + 1; else high = mid; }
+      let low = i + 1,
+        high = path.length;
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        if (path[mid].travelled < next) low = mid + 1;
+        else high = mid;
+      }
       // The step under way at that point may already reach it.
       i = Math.max(i, low - 2);
       continue;
     }
     if (!best || distance < best.distance) {
-      best = { distance, time: s.from + along * (s.to - s.from), travelled: s.travelled + along * length, way: [dx / length, dy / length] };
+      best = {
+        distance,
+        time: s.from + along * (s.to - s.from),
+        travelled: s.travelled + along * length,
+        way: [dx / length, dy / length],
+      };
     }
   }
   finish();
@@ -87,7 +105,8 @@ export function findLaps(track: Track, line: LatLon | null): Laps | null {
   if (fixes.length < 2) return null;
   const project = projector(fixes[0]);
   const path = steps(track, fixes[0]);
-  let chosen = line, moments = line ? crossings(path, project(line)) : [];
+  let chosen = line,
+    moments = line ? crossings(path, project(line)) : [];
   if (!line) {
     // Try places along the way and keep the earliest one that is passed most often.
     const total = path.length ? path[path.length - 1].travelled : 0;
@@ -99,7 +118,11 @@ export function findLaps(track: Track, line: LatLon | null): Laps | null {
       const found = crossings(path, s.a);
       if (found.length > moments.length) {
         moments = found;
-        chosen = fixes.find((f) => { const [x, y] = project(f); return x === s.a[0] && y === s.a[1]; }) ?? null;
+        chosen =
+          fixes.find((f) => {
+            const [x, y] = project(f);
+            return x === s.a[0] && y === s.a[1];
+          }) ?? null;
       }
     }
   }
@@ -108,7 +131,11 @@ export function findLaps(track: Track, line: LatLon | null): Laps | null {
   const lengths = rounds.map((r) => pathLength(track, r));
   const middle = [...lengths].sort((a, b) => a - b)[Math.floor((lengths.length - 1) / 2)];
   const laps = rounds.filter((_, i) => Math.abs(lengths[i] - middle) <= middle * 0.2);
-  return { line: chosen, laps: laps.slice(0, MAX_LAPS), skipped: rounds.length - Math.min(laps.length, MAX_LAPS) };
+  return {
+    line: chosen,
+    laps: laps.slice(0, MAX_LAPS),
+    skipped: rounds.length - Math.min(laps.length, MAX_LAPS),
+  };
 }
 
 /** The part of a recording within a span. */
@@ -117,7 +144,12 @@ export function cut(track: Track, [from, to]: Span): Track {
   while (start < track.time.length && track.time[start] + track.offset < from) start++;
   let end = start;
   while (end < track.time.length && track.time[end] + track.offset <= to) end++;
-  return { ...track, channels: {}, time: track.time.slice(start, end), positions: track.positions.slice(start, end) };
+  return {
+    ...track,
+    channels: {},
+    time: track.time.slice(start, end),
+    positions: track.positions.slice(start, end),
+  };
 }
 
 export interface Repeatability {
@@ -141,12 +173,16 @@ export function quantileOf(values: number[], q: number): number {
  * Uses the middle one of the others, so a single bad recording does not make all of them look inconsistent.
  */
 export function apart(parts: Track[]): number[][] {
-  const paths: Route[] = parts.map((p) => ({ name: '', points: p.positions.filter((x): x is LatLon => x !== null) }));
+  const paths: Route[] = parts.map((p) => ({
+    name: '',
+    points: p.positions.filter((x): x is LatLon => x !== null),
+  }));
   const usable = paths.map((p) => p.points.length >= 10);
   return parts.map((part, i) => {
     if (!usable[i]) return [];
     const against = paths.filter((_, j) => j !== i && usable[j]).map((path) => routeDeviation(path, part));
-    const out: number[] = [], all = new Float64Array(against.length);
+    const out: number[] = [],
+      all = new Float64Array(against.length);
     for (let n = 0; n < part.positions.length; n++) {
       let count = 0;
       for (const values of against) {
@@ -171,7 +207,9 @@ export function repeatability(track: Track, laps: Span[]): Repeatability | null 
   const lengths = laps.map((lap) => pathLength(track, lap));
   const good = lengths.filter((_, i) => distances[i].length);
   return {
-    median: quantileOf(every, 0.5), p95: quantileOf(every, 0.95), lengths,
+    median: quantileOf(every, 0.5),
+    p95: quantileOf(every, 0.95),
+    lengths,
     averageLength: good.reduce((a, b) => a + b, 0) / good.length,
     spread: Math.max(...good) - Math.min(...good),
   };

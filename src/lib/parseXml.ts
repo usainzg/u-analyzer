@@ -3,18 +3,29 @@ import { buildRecording, type Sample } from './recording';
 import type { Recording } from './types';
 
 function all(root: Node, name: string, out: Node[] = []): Node[] {
-  for (const n of root.children) { if (n.name === name) out.push(n); all(n, name, out); }
+  for (const n of root.children) {
+    if (n.name === name) out.push(n);
+    all(n, name, out);
+  }
   return out;
 }
 function first(root: Node, name: string): Node | undefined {
-  for (const n of root.children) { const found = n.name === name ? n : first(n, name); if (found) return found; }
+  for (const n of root.children) {
+    const found = n.name === name ? n : first(n, name);
+    if (found) return found;
+  }
 }
 const words = (n: Node | undefined) => (n && textOf(n).trim()) || null;
 
 /** The first element of each name inside a point. One visit, because long files have tens of thousands of points. */
 function contents(point: Node): Map<string, Node> {
   const found = new Map<string, Node>();
-  const visit = (parent: Node) => { for (const n of parent.children) { if (!found.has(n.name)) found.set(n.name, n); visit(n); } };
+  const visit = (parent: Node) => {
+    for (const n of parent.children) {
+      if (!found.has(n.name)) found.set(n.name, n);
+      visit(n);
+    }
+  };
   visit(point);
   return found;
 }
@@ -38,7 +49,8 @@ export function parseXml(source: string): Recording {
 
 function parseTcx(doc: Node): Recording {
   const samples = all(doc, 'Trackpoint').map((point): Sample => {
-    const p = contents(point), hr = p.get('HeartRateBpm');
+    const p = contents(point),
+      hr = p.get('HeartRateBpm');
     return {
       time: seconds(p, 'Time'),
       lat: firstNumber(p, 'LatitudeDegrees'),
@@ -56,7 +68,10 @@ function parseTcx(doc: Node): Recording {
   return buildRecording(samples, {
     format: 'TCX',
     device: creator ? words(first(creator, 'Name')) : null,
-    firmware: creator && firstNumber(creator, 'VersionMajor') !== null ? `${firstNumber(creator, 'VersionMajor')}.${firstNumber(creator, 'VersionMinor') ?? 0}` : null,
+    firmware:
+      creator && firstNumber(creator, 'VersionMajor') !== null
+        ? `${firstNumber(creator, 'VersionMajor')}.${firstNumber(creator, 'VersionMinor') ?? 0}`
+        : null,
     sport: activity ? attribute(activity, 'Sport') : null,
   });
 }

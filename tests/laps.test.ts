@@ -5,15 +5,35 @@ import { scoreWorkout, standings, type Score } from '../src/lib/scoreboard';
 import type { Track } from '../src/lib/types';
 
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
-const M = 180 / Math.PI / 6371008.8, k = Math.cos((45 * Math.PI) / 180);
+const M = 180 / Math.PI / 6371008.8,
+  k = Math.cos((45 * Math.PI) / 180);
 const at = (east: number, north: number): [number, number] => [45 + north * M, 5 + (east * M) / k];
 const track = (positions: Track['positions'], extra: Partial<Track> = {}): Track => ({
-  id: 'x', fileName: 'x', source: new Blob(), name: 'x', slot: 0, offset: 0, hidden: [], leftOnly: false, model: '', mode: '', format: 'FIT',
-  device: null, sport: null, sensors: [], battery: null, time: seq(positions.length), channels: {}, positions, ...extra,
+  id: 'x',
+  fileName: 'x',
+  source: new Blob(),
+  name: 'x',
+  slot: 0,
+  offset: 0,
+  hidden: [],
+  leftOnly: false,
+  model: '',
+  mode: '',
+  format: 'FIT',
+  device: null,
+  sport: null,
+  sensors: [],
+  battery: null,
+  time: seq(positions.length),
+  channels: {},
+  positions,
+  ...extra,
 });
 /** A 200 m radius circle at 4 m/s takes 314 s. `out` pushes the path outwards. */
-const R = 200, LAP = (2 * Math.PI * R) / 4;
-const circle = (i: number, out = 0) => at((R + out) * Math.cos((i / LAP) * 2 * Math.PI), (R + out) * Math.sin((i / LAP) * 2 * Math.PI));
+const R = 200,
+  LAP = (2 * Math.PI * R) / 4;
+const circle = (i: number, out = 0) =>
+  at((R + out) * Math.cos((i / LAP) * 2 * Math.PI), (R + out) * Math.sin((i / LAP) * 2 * Math.PI));
 
 describe('laps', () => {
   it('finds laps of a loop without help', () => {
@@ -24,7 +44,10 @@ describe('laps', () => {
   });
   it('uses a chosen line, sparse fixes and time shifts', () => {
     const time = seq(160).map((i) => i * 8);
-    const t = track(time.map((i) => circle(i)), { time, offset: 50 });
+    const t = track(
+      time.map((i) => circle(i)),
+      { time, offset: 50 },
+    );
     const { laps } = findLaps(t, circle(100))!;
     expect(laps).toHaveLength(3);
     expect(Math.abs(laps[0][0] - 150)).toBeLessThanOrEqual(2);
@@ -43,7 +66,10 @@ describe('laps', () => {
     // A constant shift is wrong every time, but the same every time.
     expect(repeatability(track(seq(1300).map((i) => circle(i, 9))), laps)!.median).toBeLessThan(0.1);
     // Alternate laps 6 m apart.
-    const uneven = repeatability(track(seq(1300).map((i) => circle(i, Math.floor(i / LAP) % 2 ? 6 : 0))), laps.slice(0, 2))!;
+    const uneven = repeatability(
+      track(seq(1300).map((i) => circle(i, Math.floor(i / LAP) % 2 ? 6 : 0))),
+      laps.slice(0, 2),
+    )!;
     expect(uneven.median).toBeCloseTo(6, 0);
     expect(uneven.spread).toBeGreaterThan(30);
     expect(repeatability(track(seq(1300).map((i) => circle(i))), laps.slice(0, 1))).toBeNull();
@@ -53,7 +79,10 @@ describe('laps', () => {
 describe('same route on different days', () => {
   const route = { name: 'r', points: [at(0, 0), at(2000, 0)] };
   const on = (start: number, north: (i: number) => number, extra: Partial<Track> = {}) =>
-    track(seq(500).map((i) => at(i * 4, north(i))), { time: seq(500).map((i) => start + i), ...extra });
+    track(
+      seq(500).map((i) => at(i * 4, north(i))),
+      { time: seq(500).map((i) => start + i), ...extra },
+    );
   it('separates a steady bias from day-to-day change', () => {
     const steady = compareDays(route, [on(0, () => 6), on(90000, () => 6), on(180000, () => 6)])!;
     expect(steady.error).toBeCloseTo(6, 1);
@@ -63,7 +92,11 @@ describe('same route on different days', () => {
     expect(changing.variation).toBeCloseTo(12, 1);
   });
   it('calls a device steady only if no day stands out', () => {
-    const days = (...errors: number[]) => compareDays(route, errors.map((e, i) => on(i * 9e4, () => e)))!;
+    const days = (...errors: number[]) =>
+      compareDays(
+        route,
+        errors.map((e, i) => on(i * 9e4, () => e)),
+      )!;
     expect(isSteady(days(5, 5, 6))).toBe(true);
     expect(isSteady(days(2, 10, 4))).toBe(false);
     expect(isSteady(days(6, -6))).toBe(false);
@@ -86,20 +119,40 @@ describe('same route on different days', () => {
 
 describe('scoreboard', () => {
   const route = { name: 'r', points: [at(0, 0), at(3000, 0)] };
-  const line = (north: number, extra: Partial<Track> = {}) => track(seq(600).map((i) => at(i * 4, north)), extra);
+  const line = (north: number, extra: Partial<Track> = {}) =>
+    track(
+      seq(600).map((i) => at(i * 4, north)),
+      extra,
+    );
   it('scores against a known route only', () => {
     expect(scoreWorkout([line(3)], null, [])).toEqual([]);
-    const [a, b] = scoreWorkout([line(3, { device: 'Garmin X' }), line(8, { model: ' Mine ', mode: 'Dual-band' })], route, [{ id: 's', kind: 'trees', from: 100, to: 300 }]);
+    const [a, b] = scoreWorkout(
+      [line(3, { device: 'Garmin X' }), line(8, { model: ' Mine ', mode: 'Dual-band' })],
+      route,
+      [{ id: 's', kind: 'trees', from: 100, to: 300 }],
+    );
     expect([a.model, b.model, b.mode]).toEqual(['Garmin X', 'Mine', 'Dual-band']);
     expect(b.places.all!.median).toBeCloseTo(8, 1);
     expect(b.places.trees!.median).toBeCloseTo(8, 1);
     expect(b.places.city).toBeUndefined();
   });
   it('averages workouts equally and compares only within the same workout', () => {
-    const s = (model: string, median: number, mode = ''): Score => ({ file: 0, model, mode, places: { all: { median, p95: median * 2, lost: 0 } } });
+    const s = (model: string, median: number, mode = ''): Score => ({
+      file: 0,
+      model,
+      mode,
+      places: { all: { median, p95: median * 2, lost: 0 } },
+    });
     // B looks better on average only because it did the easy workout alone.
-    const table = standings([[s('A', 6), s('B', 8)], [s('b', 1)], [s('A', 4), s('A', 6), s('C', 5, 'GPS only')]], 'all');
-    expect(table.map((r) => [r.model, r.workouts, r.median, r.againstOthers])).toEqual([['B', 2, 4.5, 2], ['C', 1, 5, 0], ['A', 2, 5.5, -1]]);
+    const table = standings(
+      [[s('A', 6), s('B', 8)], [s('b', 1)], [s('A', 4), s('A', 6), s('C', 5, 'GPS only')]],
+      'all',
+    );
+    expect(table.map((r) => [r.model, r.workouts, r.median, r.againstOthers])).toEqual([
+      ['B', 2, 4.5, 2],
+      ['C', 1, 5, 0],
+      ['A', 2, 5.5, -1],
+    ]);
     expect(standings([[s('A', 6, 'Dual-band'), s('A', 8, 'GPS only')]], 'all')).toHaveLength(2);
     expect(standings([[s('A', 6)]], 'trees')).toEqual([]);
   });

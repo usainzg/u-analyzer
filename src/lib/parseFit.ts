@@ -6,11 +6,13 @@ import type { Recording, Sensor, SensorKind } from './types';
 /** FIT stores angles as fractions of half a turn. */
 export const DEGREES = 180 / 2 ** 31;
 /** Field numbers of a position in a record. */
-export const LAT = 0, LON = 1;
+export const LAT = 0,
+  LON = 1;
 
 const num = (v: FitValue | undefined) => (typeof v === 'number' ? v : null);
 /** Undo the format's storage: divide by its scale, then subtract its offset. */
-const real = (v: FitValue | undefined, scale: number, offset = 0) => (typeof v === 'number' ? v / scale - offset : null);
+const real = (v: FitValue | undefined, scale: number, offset = 0) =>
+  typeof v === 'number' ? v / scale - offset : null;
 const time = (r: FitRow) => (typeof r[TIMESTAMP] === 'number' ? r[TIMESTAMP] + FIT_EPOCH : NaN);
 
 /** Share of power from the right leg, 0 to 1. Without the top bit the file does not say which leg it means. */
@@ -21,12 +23,26 @@ function rightShare(raw: number | null): number | null {
 }
 
 const ANT_KINDS: Record<number, SensorKind> = {
-  11: 'power', 17: 'trainer', 120: 'heartRate', 121: 'speedCadence', 122: 'cadence', 123: 'speed', 124: 'foot',
+  11: 'power',
+  17: 'trainer',
+  120: 'heartRate',
+  121: 'speedCadence',
+  122: 'cadence',
+  123: 'speed',
+  124: 'foot',
 };
 const BLUETOOTH_KINDS: Record<number, SensorKind> = {
-  1: 'heartRate', 2: 'power', 3: 'speedCadence', 4: 'speed', 5: 'cadence', 6: 'foot', 7: 'trainer',
+  1: 'heartRate',
+  2: 'power',
+  3: 'speedCadence',
+  4: 'speed',
+  5: 'cadence',
+  6: 'foot',
+  7: 'trainer',
 };
-const ANT = 1, BLUETOOTH = 3, E_BIKE = 20;
+const ANT = 1,
+  BLUETOOTH = 3,
+  E_BIKE = 20;
 
 /** External sensors listed in the file. Those without a usable ID cannot be recognised again, so they are skipped. */
 function readSensors(rows: FitRow[]): Sensor[] {
@@ -47,17 +63,31 @@ function readSensors(rows: FitRow[]): Sensor[] {
 
 /** Whether a row about a device describes the recorder itself, not a sensor. Some makers do not number their devices. */
 const isRecorder = (d: FitRow, [file]: FitRow[]) =>
-  d[0] !== undefined ? d[0] === 0
-    : d[1] === undefined && d[25] !== ANT && d[25] !== BLUETOOTH && [[2, 1], [4, 2]].every(([a, b]) => d[a] === undefined || file?.[b] === undefined || d[a] === file[b]);
+  d[0] !== undefined
+    ? d[0] === 0
+    : d[1] === undefined &&
+      d[25] !== ANT &&
+      d[25] !== BLUETOOTH &&
+      [
+        [2, 1],
+        [4, 2],
+      ].every(([a, b]) => d[a] === undefined || file?.[b] === undefined || d[a] === file[b]);
 
-function readBattery(records: FitRow[], reports: FitRow[], devices: FitRow[], file: FitRow[]): Recording['battery'] {
+function readBattery(
+  records: FitRow[],
+  reports: FitRow[],
+  devices: FitRow[],
+  file: FitRow[],
+): Recording['battery'] {
   // The record field means an e-bike's battery when one is connected, not the recorder's own.
   const ebike = devices.some((d) => d[25] === ANT && d[1] === E_BIKE);
   const own = devices.filter((d) => isRecorder(d, file));
-  return levelsOf(reports.map((r) => [time(r), num(r[2])]))
-    ?? levelsOf(ebike ? [] : records.map((r) => [time(r), real(r[81], 2)]))
+  return (
+    levelsOf(reports.map((r) => [time(r), num(r[2])])) ??
+    levelsOf(ebike ? [] : records.map((r) => [time(r), real(r[81], 2)])) ??
     // Suunto writes a new line about the watch each time its level drops.
-    ?? levelsOf(own.map((d) => [time(d), num(d[32])]));
+    levelsOf(own.map((d) => [time(d), num(d[32])]))
+  );
 }
 
 function levelsOf(pairs: [at: number, level: number | null][]): Recording['battery'] {
@@ -71,9 +101,18 @@ function levelsOf(pairs: [at: number, level: number | null][]): Recording['batte
 
 function deviceName({ 1: maker, 2: product, 8: name }: FitRow): string | null {
   const brand = MAKERS[Number(maker)];
-  const model = typeof name === 'string' ? name : maker === 1 && typeof product === 'number' ? GARMIN[product] ?? `product ${product}` : '';
+  const model =
+    typeof name === 'string'
+      ? name
+      : maker === 1 && typeof product === 'number'
+        ? (GARMIN[product] ?? `product ${product}`)
+        : '';
   // Some makers repeat their brand in the name of the model.
-  return (brand && model.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? model : [brand, model].filter(Boolean).join(' ')) || null;
+  return (
+    (brand && model.toLowerCase().startsWith(`${brand.toLowerCase()} `)
+      ? model
+      : [brand, model].filter(Boolean).join(' ')) || null
+  );
 }
 
 /** Version of the software in the recording device, not in its sensors. */
@@ -86,13 +125,20 @@ export function parseFit(buffer: ArrayBuffer): Recording {
   if (!isFit(buffer)) throw new Error('This is not a valid FIT file.');
   const { rows, damaged } = readFit(buffer);
   const all = (message: number) => rows.get(message) ?? [];
-  const records = all(MESSAGE.record), devices = all(MESSAGE.deviceInfo);
+  const records = all(MESSAGE.record),
+    devices = all(MESSAGE.deviceInfo);
   // A file cut short still yields the records before the damage, so only fail when there are none.
-  if (!records.length) throw new Error(damaged ? 'This FIT file is damaged.' : 'This FIT file has no workout data.');
+  if (!records.length)
+    throw new Error(damaged ? 'This FIT file is damaged.' : 'This FIT file has no workout data.');
 
   const samples = records.map((r): Sample => {
-    const power = num(r[7]), right = rightShare(num(r[30])), cadence = num(r[4]);
-    const speed = real(r[73] ?? r[6], 1000), lat = num(r[LAT]), lon = num(r[LON]), distance = real(r[5], 100);
+    const power = num(r[7]),
+      right = rightShare(num(r[30])),
+      cadence = num(r[4]);
+    const speed = real(r[73] ?? r[6], 1000),
+      lat = num(r[LAT]),
+      lon = num(r[LON]),
+      distance = real(r[5], 100);
     return {
       time: time(r),
       lat: lat === null ? null : lat * DEGREES,

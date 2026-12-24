@@ -1,6 +1,15 @@
 import type { Wear } from './conditions';
 
-export const CHANNELS = ['heartRate', 'power', 'powerLeft', 'powerRight', 'cadence', 'speed', 'elevation', 'distance'] as const;
+export const CHANNELS = [
+  'heartRate',
+  'power',
+  'powerLeft',
+  'powerRight',
+  'cadence',
+  'speed',
+  'elevation',
+  'distance',
+] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /** null means the device recorded no value at that moment. */

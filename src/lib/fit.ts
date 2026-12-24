@@ -7,7 +7,15 @@ export type FitValue = number | string;
 /** Values by field number, unscaled. Fields holding the format's "no value" marker are left out. */
 export type FitRow = Record<number, FitValue>;
 
-export const MESSAGE = { fileId: 0, sport: 12, session: 18, record: 20, deviceInfo: 23, creator: 49, battery: 104 } as const;
+export const MESSAGE = {
+  fileId: 0,
+  sport: 12,
+  session: 18,
+  record: 20,
+  deviceInfo: 23,
+  creator: 49,
+  battery: 104,
+} as const;
 const WANTED = new Set<number>(Object.values(MESSAGE));
 
 /** Field number of the timestamp, in every message that has one. */
@@ -18,11 +26,23 @@ export const FIT_EPOCH = 631065600;
 export const isFit = (buffer: ArrayBuffer) =>
   buffer.byteLength >= 14 && String.fromCharCode(...new Uint8Array(buffer, 8, 4)) === '.FIT';
 
-interface Field { num: number; size: number; type: number }
-interface Definition { message: number; little: boolean; fields: Field[]; size: number }
+interface Field {
+  num: number;
+  size: number;
+  type: number;
+}
+interface Definition {
+  message: number;
+  little: boolean;
+  fields: Field[];
+  size: number;
+}
 
 /** Size in bytes, "no value" marker and reader for each base type, by the low five bits of its code. */
-const TYPES: Record<number, [size: number, none: number, read: (v: DataView, at: number, little: boolean) => number]> = {
+const TYPES: Record<
+  number,
+  [size: number, none: number, read: (v: DataView, at: number, little: boolean) => number]
+> = {
   0: [1, 0xff, (v, at) => v.getUint8(at)],
   1: [1, 0x7f, (v, at) => v.getInt8(at)],
   2: [1, 0xff, (v, at) => v.getUint8(at)],
@@ -59,7 +79,8 @@ export function readFit(buffer: ArrayBuffer): { rows: Map<number, FitRow[]>; dam
   // Several FIT files may simply follow one another.
   while (at < buffer.byteLength) {
     const header = view.getUint8(at);
-    if (header < 12 || at + header > buffer.byteLength || !isFit(buffer.slice(at, at + Math.max(14, header)))) return { rows, damaged: true };
+    if (header < 12 || at + header > buffer.byteLength || !isFit(buffer.slice(at, at + Math.max(14, header))))
+      return { rows, damaged: true };
     // A recording that was never closed properly states a length of zero.
     const stated = at + header + (view.getUint32(at + 4, true) || buffer.byteLength - at - header);
     const end = Math.min(stated, buffer.byteLength);
@@ -72,7 +93,8 @@ export function readFit(buffer: ArrayBuffer): { rows: Map<number, FitRow[]>; dam
 
 function readMessages(view: DataView, from: number, end: number, rows: Map<number, FitRow[]>): boolean {
   const definitions: (Definition | undefined)[] = [];
-  let at = from, clock = 0;
+  let at = from,
+    clock = 0;
   while (at < end) {
     const head = view.getUint8(at++);
     const compressed = (head & 0x80) !== 0;
@@ -83,8 +105,11 @@ function readMessages(view: DataView, from: number, end: number, rows: Map<numbe
       const count = view.getUint8(at + 4);
       at += 5;
       if (at + count * 3 > end) return false;
-      const fields = Array.from({ length: count }, (_, i): Field =>
-        ({ num: view.getUint8(at + i * 3), size: view.getUint8(at + i * 3 + 1), type: view.getUint8(at + i * 3 + 2) }));
+      const fields = Array.from({ length: count }, (_, i): Field => ({
+        num: view.getUint8(at + i * 3),
+        size: view.getUint8(at + i * 3 + 1),
+        type: view.getUint8(at + i * 3 + 2),
+      }));
       at += count * 3;
       let size = fields.reduce((n, f) => n + f.size, 0);
       if (head & 0x20) {
@@ -116,7 +141,8 @@ function readMessages(view: DataView, from: number, end: number, rows: Map<numbe
     } else if (typeof row[TIMESTAMP] === 'number') clock = row[TIMESTAMP];
     if (WANTED.has(definition.message)) {
       const list = rows.get(definition.message);
-      if (list) list.push(row); else rows.set(definition.message, [row]);
+      if (list) list.push(row);
+      else rows.set(definition.message, [row]);
     }
   }
   return true;
@@ -132,14 +158,23 @@ function checksum(bytes: Uint8Array): number {
 }
 
 const WRITE = {
-  enum: [1, 0x00], uint8: [1, 0x02], uint16: [2, 0x84], sint32: [4, 0x85], uint32: [4, 0x86], uint16z: [2, 0x8b],
+  enum: [1, 0x00],
+  uint8: [1, 0x02],
+  uint16: [2, 0x84],
+  sint32: [4, 0x85],
+  uint32: [4, 0x86],
+  uint16z: [2, 0x8b],
 } as const;
 export type FitColumn = [field: number, type: keyof typeof WRITE];
 
 /** Writes a FIT file, one definition per table. Used for the simulated ride. */
-export function writeFit(tables: { message: number; columns: FitColumn[]; rows: number[][] }[]): Uint8Array<ArrayBuffer> {
+export function writeFit(
+  tables: { message: number; columns: FitColumn[]; rows: number[][] }[],
+): Uint8Array<ArrayBuffer> {
   const out: number[] = [];
-  const put = (value: number, size: number) => { for (let i = 0; i < size; i++) out.push(Math.floor(value / 256 ** i) & 255); };
+  const put = (value: number, size: number) => {
+    for (let i = 0; i < size; i++) out.push(Math.floor(value / 256 ** i) & 255);
+  };
   for (const { message, columns, rows } of tables) {
     out.push(0x40, 0, 0);
     put(message, 2);
@@ -156,7 +191,10 @@ export function writeFit(tables: { message: number; columns: FitColumn[]; rows: 
   file.set([14, 0x20]);
   view.setUint16(2, 2100, true);
   view.setUint32(4, body.length, true);
-  file.set([...'.FIT'].map((c) => c.charCodeAt(0)), 8);
+  file.set(
+    [...'.FIT'].map((c) => c.charCodeAt(0)),
+    8,
+  );
   view.setUint16(12, checksum(file.subarray(0, 12)), true);
   file.set(body, 14);
   view.setUint16(14 + body.length, checksum(file.subarray(0, 14 + body.length)), true);

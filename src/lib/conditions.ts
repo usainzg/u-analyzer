@@ -5,16 +5,26 @@ import { SURROUNDINGS, type Surroundings } from './sections';
 import type { Track } from './types';
 
 export const WORN = {
-  left: 'Left wrist', right: 'Right wrist', arm: 'Upper arm', hand: 'Held in the hand', bars: 'Handlebar', pack: 'Pocket or pack', other: 'Somewhere else',
+  left: 'Left wrist',
+  right: 'Right wrist',
+  arm: 'Upper arm',
+  hand: 'Held in the hand',
+  bars: 'Handlebar',
+  pack: 'Pocket or pack',
+  other: 'Somewhere else',
 } as const;
 export type Worn = keyof typeof WORN;
 /** Which of several devices on one wrist. */
 export const SPOTS = { hand: 'Nearer the hand', elbow: 'Nearer the elbow' } as const;
 export type Spot = keyof typeof SPOTS;
-export interface Wear { on: Worn; spot: Spot | null }
+export interface Wear {
+  on: Worn;
+  spot: Spot | null;
+}
 
 export const isWrist = (w: Wear | null | undefined): boolean => w?.on === 'left' || w?.on === 'right';
-export const wearName = (w: Wear | null | undefined) => (w ? `${WORN[w.on]}${w.spot && isWrist(w) ? `, ${SPOTS[w.spot].toLowerCase()}` : ''}` : 'Not set');
+export const wearName = (w: Wear | null | undefined) =>
+  w ? `${WORN[w.on]}${w.spot && isWrist(w) ? `, ${SPOTS[w.spot].toLowerCase()}` : ''}` : 'Not set';
 
 export function readWear(v: unknown): Wear | null {
   const w = v as Partial<Wear> | null;
@@ -35,7 +45,11 @@ export const CHECKS = {
 export type Check = keyof typeof CHECKS;
 export const CHECK_KEYS = Object.keys(CHECKS) as Check[];
 
-export interface TestNotes { checks: Check[]; note: string; /** What the person concluded at each key place, by its id. */ verdicts?: Record<string, string> }
+export interface TestNotes {
+  checks: Check[];
+  note: string;
+  /** What the person concluded at each key place, by its id. */ verdicts?: Record<string, string>;
+}
 export const NO_NOTES: TestNotes = { checks: [], note: '' };
 export const MAX_NOTE = 1000;
 
@@ -49,11 +63,15 @@ export function readNotes(v: unknown): TestNotes {
   };
 }
 
-export const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+export const listed = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 /** Typical seconds between samples. */
 export function interval(track: Track): number {
-  const steps = track.time.slice(1).map((t, i) => t - track.time[i]).sort((a, b) => a - b);
+  const steps = track.time
+    .slice(1)
+    .map((t, i) => t - track.time[i])
+    .sort((a, b) => a - b);
   return steps[Math.floor(steps.length / 2)] ?? 1;
 }
 
@@ -65,22 +83,38 @@ export function unevenness(tracks: Track[]): string[] {
   const out: string[] = [];
   for (const on of ['left', 'right'] as const) {
     const here = tracks.filter((t) => t.wear?.on === on);
-    if (here.length > 1) out.push(`${listed(here.map((t) => t.name))} shared the ${WORN[on].toLowerCase()}. A few centimetres can change a GPS result, so trade their places next time, or give each its own wrist.`);
+    if (here.length > 1)
+      out.push(
+        `${listed(here.map((t) => t.name))} shared the ${WORN[on].toLowerCase()}. A few centimetres can change a GPS result, so trade their places next time, or give each its own wrist.`,
+      );
   }
   const worn = tracks.filter((t) => t.wear);
   if (worn.some((t) => isWrist(t.wear)) && worn.some((t) => !isWrist(t.wear))) {
-    out.push(`Not everything was on a wrist: ${listed(worn.filter((t) => !isWrist(t.wear)).map((t) => `${t.name} (${WORN[t.wear!.on].toLowerCase()})`))}. Part of any difference can come from where a device sat.`);
+    out.push(
+      `Not everything was on a wrist: ${listed(worn.filter((t) => !isWrist(t.wear)).map((t) => `${t.name} (${WORN[t.wear!.on].toLowerCase()})`))}. Part of any difference can come from where a device sat.`,
+    );
   }
-  const modes = new Map(tracks.filter((t) => t.mode.trim()).map((t) => [t.mode.trim().toLowerCase(), t.mode.trim()]));
-  if (modes.size > 1) out.push(`GPS modes differ (${listed([...modes.values()])}), so this compares modes as well as devices.`);
+  const modes = new Map(
+    tracks.filter((t) => t.mode.trim()).map((t) => [t.mode.trim().toLowerCase(), t.mode.trim()]),
+  );
+  if (modes.size > 1)
+    out.push(`GPS modes differ (${listed([...modes.values()])}), so this compares modes as well as devices.`);
   const steps = tracks.map((t) => ({ t, s: interval(t) }));
   const slow = steps.filter(({ s }) => s > 1);
   if (slow.length && slow.length < tracks.length) {
-    out.push(`${listed(slow.map(({ t, s }) => `${t.name} (every ${s} s)`))} recorded less often than the rest, which cuts corners off its track.`);
+    out.push(
+      `${listed(slow.map(({ t, s }) => `${t.name} (every ${s} s)`))} recorded less often than the rest, which cuts corners off its track.`,
+    );
   }
-  const fixes = tracks.filter(hasGps).map((t) => ({ t, at: t.time[t.positions.findIndex(Boolean)] + t.offset }));
+  const fixes = tracks
+    .filter(hasGps)
+    .map((t) => ({ t, at: t.time[t.positions.findIndex(Boolean)] + t.offset }));
   const first = Math.min(...fixes.map((f) => f.at));
-  for (const f of fixes) if (f.at - first > LATE) out.push(`${f.t.name} got its first position ${Math.round((f.at - first) / 60)} min after the first device. Results start at each device's own first position.`);
+  for (const f of fixes)
+    if (f.at - first > LATE)
+      out.push(
+        `${f.t.name} got its first position ${Math.round((f.at - first) / 60)} min after the first device. Results start at each device's own first position.`,
+      );
   return out;
 }
 
@@ -88,9 +122,11 @@ export function unevenness(tracks: Track[]): string[] {
 export interface Fairness {
   shared: number;
   /** Workouts with the first device on the left and the second on the right, and the reverse. */
-  left: number; right: number;
+  left: number;
+  right: number;
   /** Workouts on one wrist, with the first device nearer the hand, and nearer the elbow. */
-  hand: number; elbow: number;
+  hand: number;
+  elbow: number;
   /** Workouts where it is not known where both were worn. */
   unknown: number;
   modes: string[];
@@ -98,10 +134,21 @@ export interface Fairness {
 }
 
 export function fairness(workouts: Workout[], a: Side, b: Side): Fairness {
-  const out: Fairness = { shared: 0, left: 0, right: 0, hand: 0, elbow: 0, unknown: 0, modes: [], surroundings: [] };
-  const modes = new Map<string, string>(), places = new Set<Surroundings>();
+  const out: Fairness = {
+    shared: 0,
+    left: 0,
+    right: 0,
+    hand: 0,
+    elbow: 0,
+    unknown: 0,
+    modes: [],
+    surroundings: [],
+  };
+  const modes = new Map<string, string>(),
+    places = new Set<Surroundings>();
   for (const w of workouts) {
-    const mine = w.scores.find((r) => isSide(a, r)), other = w.scores.find((r) => r !== mine && isSide(b, r));
+    const mine = w.scores.find((r) => isSide(a, r)),
+      other = w.scores.find((r) => r !== mine && isSide(b, r));
     if (!mine || !other) continue;
     out.shared++;
     for (const r of [mine, other]) {
@@ -109,7 +156,10 @@ export function fairness(workouts: Workout[], a: Side, b: Side): Fairness {
       for (const kind of Object.keys(SURROUNDINGS) as Surroundings[]) if (r.places[kind]) places.add(kind);
     }
     const [x, y] = [mine.wear, other.wear];
-    if (!x || !y) { out.unknown++; continue; }
+    if (!x || !y) {
+      out.unknown++;
+      continue;
+    }
     if (!isWrist(x) || !isWrist(y)) continue;
     if (x.on !== y.on) out[x.on === 'left' ? 'left' : 'right']++;
     else if (!x.spot || !y.spot || x.spot === y.spot) out.unknown++;
@@ -125,7 +175,18 @@ export const lopsided = (f: Fairness) => Math.abs(f.left - f.right) > 1 || Math.
 export function nextPlaces(f: Fairness, sharedWrist: boolean): [Wear, Wear] {
   if (sharedWrist) {
     const spots: [Spot, Spot] = f.hand > f.elbow ? ['elbow', 'hand'] : ['hand', 'elbow'];
-    return [{ on: 'left', spot: spots[0] }, { on: 'left', spot: spots[1] }];
+    return [
+      { on: 'left', spot: spots[0] },
+      { on: 'left', spot: spots[1] },
+    ];
   }
-  return f.left > f.right ? [{ on: 'right', spot: null }, { on: 'left', spot: null }] : [{ on: 'left', spot: null }, { on: 'right', spot: null }];
+  return f.left > f.right
+    ? [
+        { on: 'right', spot: null },
+        { on: 'left', spot: null },
+      ]
+    : [
+        { on: 'left', spot: null },
+        { on: 'right', spot: null },
+      ];
 }

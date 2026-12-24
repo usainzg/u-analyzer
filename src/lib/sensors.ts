@@ -1,14 +1,21 @@
 import type { Channel, Sensor, SensorKind, Track } from './types';
 
 export const KIND_LABEL: Record<SensorKind, string> = {
-  heartRate: 'Heart rate', power: 'Power', cadence: 'Cadence', speed: 'Speed',
-  speedCadence: 'Speed and cadence', foot: 'Foot pod', trainer: 'Trainer',
+  heartRate: 'Heart rate',
+  power: 'Power',
+  cadence: 'Cadence',
+  speed: 'Speed',
+  speedCadence: 'Speed and cadence',
+  foot: 'Foot pod',
+  trainer: 'Trainer',
 };
 
 /** Which paired sensor most likely supplied a metric, best first. */
 const SOURCES: Partial<Record<Channel, SensorKind[]>> = {
   heartRate: ['heartRate'],
-  power: ['power', 'trainer'], powerLeft: ['power'], powerRight: ['power'],
+  power: ['power', 'trainer'],
+  powerLeft: ['power'],
+  powerRight: ['power'],
   cadence: ['cadence', 'speedCadence'],
   speed: ['speed', 'speedCadence'],
 };
@@ -38,7 +45,9 @@ export function loadSensorNames(): SensorNames {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (!stored || typeof stored !== 'object') return {};
-    return Object.fromEntries(Object.entries(stored).filter((e): e is [string, string] => typeof e[1] === 'string'));
+    return Object.fromEntries(
+      Object.entries(stored).filter((e): e is [string, string] => typeof e[1] === 'string'),
+    );
   } catch {
     return {};
   }
@@ -46,6 +55,11 @@ export function loadSensorNames(): SensorNames {
 
 export function saveSensorNames(names: SensorNames) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(names).filter(([, v]) => v.trim()))));
-  } catch { /* Private windows may refuse storage; the names still work until the page closes. */ }
+    localStorage.setItem(
+      KEY,
+      JSON.stringify(Object.fromEntries(Object.entries(names).filter(([, v]) => v.trim()))),
+    );
+  } catch {
+    /* Private windows may refuse storage; the names still work until the page closes. */
+  }
 }
