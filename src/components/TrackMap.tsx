@@ -8,6 +8,7 @@ import { around, endsOf, type Box } from '../lib/hiding';
 import { onCursorTime, setCursorTime } from '../lib/cursor';
 import { momentNear, pathWithin, positionAt } from '../lib/geo';
 import type { LatLon, Spot } from '../lib/gps';
+import { firstAtLeast } from '../lib/numbers';
 import type { Place } from '../lib/places';
 import { color, type Theme } from '../lib/palette';
 import type { Track } from '../lib/types';
@@ -208,7 +209,10 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   }, [base, theme, own]);
 
   // Handing tracks to the map is slow, so do it only when something it shows has changed.
-  const shape = visible.map((t) => `${t.id} ${t.offset} ${t.slot}`).join('|');
+  // Shifting a device moves its points in time, not on the map, so what counts is which points are in the section.
+  const within = (t: Track) => `${firstAtLeast(t.time, from - t.offset)} ${firstAtLeast(t.time, to - t.offset + 1e-6)}`;
+  const shape = visible.map((t) => `${t.id} ${t.slot} ${within(t)}`).join('|');
+  const all = visible.map((t) => `${t.id} ${t.slot}`).join('|');
   const lines = (a: number, b: number): FeatureCollection => ({
     type: 'FeatureCollection',
     features: visible.map((t) => ({
@@ -219,14 +223,14 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   useEffect(() => {
     const source = map.current?.getSource<GeoJSONSource>('paths');
     if (ready && source) source.setData(drawn.current.paths = lines(from, to));
-  }, [shape, from, to, theme, ready]);
+  }, [shape, theme, ready]);
 
   // Without a selected section the bright lines cover the faint ones completely.
   const [first, last] = bounds, zoomed = from > first || to < last;
   useEffect(() => {
     const source = map.current?.getSource<GeoJSONSource>('whole');
     if (ready && source) source.setData(drawn.current.whole = zoomed ? lines(first, last) : EMPTY);
-  }, [shape, zoomed, first, last, theme, ready]);
+  }, [all, zoomed, theme, ready]);
 
   const drawing = onPlace !== undefined;
   useEffect(() => {
@@ -277,7 +281,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
   }, [spots]);
 
   // Follow the charts: frame whatever section is selected.
-  const members = tracks.map((t) => t.id).join();
+  const members = tracks.map((t) => `${t.id} ${within(t)}`).join();
   const framed = useRef(false);
   useEffect(() => {
     const m = map.current;
@@ -289,7 +293,7 @@ export default function TrackMap({ tracks, range, bounds, theme, onToggle, spots
     const still = !framed.current || matchMedia('(prefers-reduced-motion: reduce)').matches;
     framed.current = true;
     m.fitBounds(box, { padding: 36, maxZoom: 18, duration: still ? 0 : 400 });
-  }, [from, to, members]);
+  }, [members]);
 
   const pinned = places?.map((p) => `${p.id} ${p.at} ${p.name}`).join('|');
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Accuracy } from './components/Accuracy';
 import { ApartNotice } from './components/ApartNotice';
 import { Battery } from './components/Battery';
@@ -291,7 +291,11 @@ export function App() {
     return () => clearTimeout(timer);
   }, [tracks, first, matches]);
 
-  const bounds = useMemo<Range>(() => (tracks.length ? timeBounds(tracks) : [0, 1]), [tracks]);
+  // The slider answers at once; charts and maps follow when there is time, skipping steps already out of date.
+  const later = useDeferredValue(tracks);
+  // Never the devices of a workout just closed, or without one just added.
+  const settled = later.length === tracks.length && later.every((t, i) => t.id === tracks[i].id) ? later : tracks;
+  const bounds = useMemo<Range>(() => (settled.length ? timeBounds(settled) : [0, 1]), [settled]);
   const range = zoom ?? bounds;
   const pace = paceChoice ?? (tracks.length > 0 && tracks.every((t) => isFootSport(t.sport)));
   const channels = CHANNELS.filter((c) => tracks.some((t) => t.channels[c]));
@@ -327,7 +331,7 @@ export function App() {
     const { hidden } = tracks.find((t) => t.id === id)!;
     patch(id, { hidden: hidden.includes(item) ? hidden.filter((h) => h !== item) : [...hidden, item] });
   };
-  const located = useMemo(() => tracks.filter((t) => t.positions.some(Boolean)), [tracks]);
+  const located = useMemo(() => settled.filter((t) => t.positions.some(Boolean)), [settled]);
   const view: View = { range, origin: bounds[0], elapsed, pace, smoothing, theme, sensorNames, onRange: changeZoom };
 
   const savedRoutes = useMemo(() => {
@@ -485,17 +489,17 @@ export function App() {
             <ApartNotice tracks={tracks} onOffsets={(o) => { setTracks((all) => all.map((t) => (o.has(t.id) ? { ...t, offset: o.get(t.id)! } : t))); setZoom(null); }} />
             <p className="muted hint">Drag across a chart to zoom, double-click to show all. Click a device name to hide it from that chart.</p>
             {current === 'elevation' ? (
-              <Elevation tracks={tracks} route={route} view={view} onToggle={(id) => toggle(id, 'elevation')} />
+              <Elevation tracks={settled} route={route} view={view} onToggle={(id) => toggle(id, 'elevation')} />
             ) : current === 'heart' ? (
-              <HeartRate tracks={tracks} view={view} onToggle={(id) => toggle(id, 'heartRate')} slot={heartSlot} onSlot={setHeartSlot} />
+              <HeartRate tracks={settled} view={view} onToggle={(id) => toggle(id, 'heartRate')} slot={heartSlot} onSlot={setHeartSlot} />
             ) : current === 'pace' ? (
-              <Pace tracks={tracks} view={view} onToggle={(id) => toggle(id, 'speed')} slot={speedSlot} onSlot={setSpeedSlot} />
+              <Pace tracks={settled} view={view} onToggle={(id) => toggle(id, 'speed')} slot={speedSlot} onSlot={setSpeedSlot} />
             ) : current === 'battery' ? (
               <Battery library={library} workoutId={workoutId} known={knownMarks} tracks={tracks} view={view} onChange={patch} />
             ) : current === 'conditions' ? (
               <Conditions tracks={tracks} theme={theme} notes={notes} onNotes={setNotes} onChange={patch} />
             ) : current === 'accuracy' ? (
-              <Accuracy tracks={tracks} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
+              <Accuracy tracks={settled} view={view} zoomed={zoom !== null} onShift={(id, offset) => patch(id, { offset })} />
             ) : current === 'gps' ? (
               <GpsAccuracy tracks={located} view={view} bounds={bounds} zoomed={zoom !== null} onToggleMap={(id) => toggle(id, 'map')}
                 route={route} onRoute={setRoute} sections={sections} onSections={setSections}
@@ -511,8 +515,8 @@ export function App() {
                   </Suspense>
                 )}
                 <div className="stack">
-                  {channels.map((c) => <ChannelChart key={c} channel={c} tracks={tracks} view={view} onToggle={(id) => toggle(id, c)} />)}
-                  <Summary tracks={tracks} channels={channels} range={range} zoomed={zoom !== null} pace={pace} theme={theme} />
+                  {channels.map((c) => <ChannelChart key={c} channel={c} tracks={settled} view={view} onToggle={(id) => toggle(id, c)} />)}
+                  <Summary tracks={settled} channels={channels} range={range} zoomed={zoom !== null} pace={pace} theme={theme} />
                 </div>
               </div>
             )}

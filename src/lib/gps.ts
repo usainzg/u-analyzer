@@ -178,14 +178,18 @@ export function positionLag(track: Track, reference: Track, reach: number, zones
   const step = Math.max(1, Math.floor(b.at.length / 600));
   const shorter = Math.min(a.at.length, b.at.length);
 
+  const needed = Math.max(60, shorter / 2);
   const cost = (lag: number) => {
+    // Too little in common at this delay, whatever the positions are.
+    const ahead = a.start + lag - b.start, common = Math.min(b.at.length, a.at.length + ahead) - Math.max(0, ahead);
+    if (common - 1 + step < needed) return Infinity;
     let sum = 0, n = 0;
     for (let i = 0; i < b.at.length; i += step) {
       const p = b.at[i], q = a.at[b.start + i - lag - a.start];
       if (!p || !q) continue;
       sum += Math.min(200, Math.hypot(p[0] - q[0], p[1] - q[1])); n++;
     }
-    return n * step >= Math.max(60, shorter / 2) ? sum / n : Infinity;
+    return n * step >= needed ? sum / n : Infinity;
   };
   const search = (centre: number) => {
     let best = { lag: centre, distance: Infinity };

@@ -65,6 +65,14 @@ describe('timing', () => {
     const still = track(seq(300), seq(300).map(() => at(0, 0)));
     expect(positionLag(still, still, 30)).toBeNull();
   });
+  it('needs half of the shorter recording in common, however well the rest matches', () => {
+    // The same ground at the same moments, but recorded over different stretches of it.
+    const from = (start: number) => { const time = seq(1000).map((i) => i + start); return track(time, time.map(course)); };
+    expect(positionLag(from(400), from(0), 30)?.lag).toBe(0);
+    expect(positionLag(from(600), from(0), 30)).toBeNull();
+    // Days apart, no time zone can bring them together.
+    expect(positionLag(from(10 * 86400), from(0), 120, true)).toBeNull();
+  });
   it('suggests a clock correction from position, time zones included', () => {
     for (const error of [6, 7200 - 3]) {
       expect(suggestOffset(track(seq(1500).map((i) => i + error), seq(1500).map(course)), ref)).toEqual({ offset: -error, source: 'position' });
