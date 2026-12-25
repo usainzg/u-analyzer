@@ -18,6 +18,12 @@ export function projector([lat0, lon0]: LatLon) {
   ];
 }
 
+/** The way back: from metres around the same point to a position. */
+export function unprojector([lat0, lon0]: LatLon) {
+  const k = Math.cos(lat0 * RAD);
+  return ([x, y]: Point): LatLon => [lat0 + y / (RAD * RADIUS), lon0 + x / (RAD * RADIUS * k)];
+}
+
 const firstFix = (t: Track) => t.positions.find((p) => p !== null) ?? null;
 export const hasGps = (t: Track) => firstFix(t) !== null;
 

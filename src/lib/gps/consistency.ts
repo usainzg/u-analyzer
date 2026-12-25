@@ -2,7 +2,7 @@
 import { hasGps, summarise, type ErrorSummary } from './gps';
 import { apart, quantileOf } from './laps';
 import { remember } from '../shared/remember';
-import { routeDeviation, type Route } from './route';
+import { follow, type Route } from './route';
 import type { Track } from '../shared/types';
 
 /** Comparing every day with every other grows quickly, and more lines than this cannot be told apart. */
@@ -44,7 +44,7 @@ export function compareDays(route: Route, tracks: Track[]): Consistency | null {
   const days = tracks
     .filter(hasGps)
     .map((track) => {
-      const values = routeDeviation(route, track);
+      const values = follow(route, track).map((m) => m && m.distance);
       const on: Track = {
         ...track,
         positions: track.positions.map((p, i) => (values[i] === null ? null : p)),

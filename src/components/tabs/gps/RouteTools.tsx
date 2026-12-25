@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { download, safeFileName } from '../../../lib/sharing/exporting';
 import type { LatLon } from '../../../lib/gps/gps';
+import { laneLength, LANES, type Oval } from '../../../lib/gps/oval';
 import { readRoute, routeLength, routeToGpx, type Route } from '../../../lib/gps/route';
 
 interface Props {
@@ -12,11 +13,20 @@ interface Props {
   onRoute: (route: Route | null) => void;
   /** Routes used in other saved workouts. */
   saved: Route[];
+  /** Set when the laps look like a running track. */
+  running: {
+    lane: number;
+    onLane: (lane: number) => void;
+    oval: Oval | null;
+    /** The same track in an earlier workout. */
+    before: Route | undefined;
+    inUse: boolean;
+  } | null;
 }
 
 const km = (route: Route) => `${(routeLength(route) / 1000).toFixed(2)} km`;
 
-export function RouteTools({ route, draft, onDraft, onRoute, saved }: Props) {
+export function RouteTools({ route, draft, onDraft, onRoute, saved, running }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState('');
 
@@ -125,6 +135,47 @@ export function RouteTools({ route, draft, onDraft, onRoute, saved }: Props) {
             {reuse}
           </div>
         </>
+      )}
+      {running && !draft && (
+        <div className="running-track">
+          <p>
+            <strong>These laps look like a 400 m running track.</strong>{' '}
+            {running.inUse
+              ? 'Every device is judged against its real shape and length.'
+              : 'Use the track itself to judge every device against its real shape and length.'}
+          </p>
+          <div className="actions">
+            <select
+              aria-label="Lane you ran in"
+              value={running.lane}
+              onChange={(e) => running.onLane(Number(e.target.value))}
+            >
+              {LANES.map((l) => (
+                <option key={l} value={l}>
+                  Lane {l}, {laneLength(l).toFixed(1)} m
+                </option>
+              ))}
+            </select>
+            {running.inUse ? (
+              <span className="muted">In use</span>
+            ) : (
+              <button
+                className={route ? undefined : 'primary'}
+                disabled={!running.oval}
+                onClick={() => onRoute(running.before ?? running.oval!.route)}
+              >
+                {running.before ? 'Use this track again' : 'Use the track'}
+              </button>
+            )}
+          </div>
+          <p className="muted note">
+            {!running.oval
+              ? 'Your laps do not fit this lane.'
+              : running.before && !running.inUse
+                ? 'You ran on this track before. Using the same one lets the app compare the days.'
+                : `Placed where it fits all devices best, typically ${running.oval.apart.toFixed(1)} m from them. An error they all share, such as every track shifted the same way, does not show, so compare it with an aerial photo on the map.`}
+          </p>
+        </div>
       )}
       {problem && (
         <p className="note" role="alert">

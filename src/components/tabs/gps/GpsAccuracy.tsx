@@ -8,7 +8,7 @@ import { remember } from '../../../lib/shared/remember';
 import { measureGps } from '../../../lib/measuring/results';
 import { dayVariation, lapsOf } from '../../../lib/gps/routeResult';
 import type { Place } from '../../../lib/gps/places';
-import { follow, OFF_ROUTE, type Route } from '../../../lib/gps/route';
+import { follow, nearRoute, OFF_ROUTE, type Route } from '../../../lib/gps/route';
 import { SURROUNDINGS, type Section } from '../../../lib/gps/sections';
 import { alignedData } from '../../../lib/timing/series';
 import type { Track, Values } from '../../../lib/shared/types';
@@ -21,6 +21,7 @@ import { RoadCheck } from './RoadCheck';
 import { newPlace, Places } from './Places';
 import { ScoreCard } from './ScoreCard';
 import { RouteTools } from './RouteTools';
+import { findOval, sameOval } from '../../../lib/gps/oval';
 import { Surroundings } from './Surroundings';
 import { Swatch } from '../../shared/Swatch';
 import { TrackMap } from '../../shared/LazyMap';
@@ -142,6 +143,13 @@ export function GpsAccuracy({
 
   // One device times the laps for everyone, so all are judged on the same physical laps.
   const found = useMemo(() => lapsOf(reference ?? tracks[0], lapLine), [reference, tracks, lapLine]);
+  const [lane, setLane] = useState(1);
+  const oval = useMemo(() => findOval(tracks, found, lane), [tracks, found, lane]);
+  // Laps in an outer lane may not fit lane 1, but still are on a track.
+  const onTrack = useMemo(
+    () => oval !== null || [1, 4, 7].some((l) => l !== lane && findOval(tracks, found, l)),
+    [oval, tracks, found, lane],
+  );
   const measured = useMemo(
     () => (known ? measureGps(tracks, { route: known, sections, lapLine }) : []),
     [tracks, known, sections, lapLine],
@@ -204,6 +212,17 @@ export function GpsAccuracy({
           route={route}
           draft={draft}
           saved={savedRoutes}
+          running={
+            onTrack
+              ? {
+                  lane,
+                  onLane: setLane,
+                  oval,
+                  before: oval ? sameOval(savedRoutes, oval) : undefined,
+                  inUse: Boolean(route && oval && sameOval([route], oval)),
+                }
+              : null
+          }
           onDraft={(d) => {
             setDraft(d);
             setPlacingLap(false);
@@ -223,6 +242,7 @@ export function GpsAccuracy({
           tracks={tracks}
           errors={errors}
           found={found}
+          route={known}
           view={view}
           chosenLine={lapLine !== null}
           placing={placingLap}
@@ -352,7 +372,7 @@ export function GpsAccuracy({
               <p className="muted note">
                 Measured sideways to the reference path, so a delay does not count as a position error.{' '}
                 {known
-                  ? `Positions more than ${OFF_ROUTE} m away count as off the route and are left out. If you kept to one side of the path, part of the distance is real.`
+                  ? `Positions more than ${OFF_ROUTE} m away count as off the route and are left out${nearRoute(known) < OFF_ROUTE ? `, and so is a minute or longer more than ${nearRoute(known).toFixed(0)} m away, such as warming up beside it` : ''}. If you kept to one side of the path, part of the distance is real.`
                   : 'The reference has errors of its own: these numbers show disagreement, not which device is right.'}
               </p>
             </section>

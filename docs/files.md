@@ -91,6 +91,7 @@ Made from the first line of each file by `npm run format`, so change it there.
 | [gps.ts](../src/lib/gps/gps.ts) | Distance from a reference track, worst spots and position delay. |
 | [gpsScore.ts](../src/lib/gps/gpsScore.ts) | The GPS score: its parts, limits and weights. |
 | [laps.ts](../src/lib/gps/laps.ts) | Finds repeated laps and how closely a device repeats itself. |
+| [oval.ts](../src/lib/gps/oval.ts) | Finds a 400 m running track in the laps, so that it can be the known route. |
 | [places.ts](../src/lib/gps/places.ts) | Key places, and the error of each device there. |
 | [roads.ts](../src/lib/gps/roads.ts) | Checks whether a track follows mapped roads too neatly. |
 | [route.ts](../src/lib/gps/route.ts) | Known routes, and how far a track is from them. |

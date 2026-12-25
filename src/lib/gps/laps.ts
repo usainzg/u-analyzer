@@ -153,6 +153,26 @@ export function cut(track: Track, [from, to]: Span): Track {
   };
 }
 
+/** Metres the device itself counted in each lap, or null where its distance is missing at either end. */
+export function countedLaps(track: Track, laps: Span[]): (number | null)[] {
+  const distance = track.channels.distance;
+  const at = (moment: number): number | null => {
+    if (!distance) return null;
+    const time = moment - track.offset,
+      after = firstAtLeast(track.time, time);
+    const b = distance[after] ?? null;
+    if (b === null || track.time[after] === time) return b;
+    const a = distance[after - 1] ?? null,
+      gap = track.time[after] - track.time[after - 1];
+    return a === null || gap > 10 ? null : a + ((b - a) * (time - track.time[after - 1])) / gap;
+  };
+  return laps.map(([from, to]) => {
+    const a = at(from),
+      b = at(to);
+    return a === null || b === null ? null : (b - a) * 1000;
+  });
+}
+
 export interface Repeatability {
   /** Typical metres between one lap and the device's other laps. */
   median: number;

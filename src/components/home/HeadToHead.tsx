@@ -14,12 +14,22 @@ export function HeadToHead({ workouts }: { workouts: Workout[] }) {
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
   const key = (s: Side) => JSON.stringify([s.model, s.mode]);
-  const a = sides.find((s) => key(s) === first) ?? sides[0];
   // A device cannot be compared with itself, unless in two different modes.
-  const rivals = sides.filter(
-    (s) => s !== a && (s.model !== a?.model || (s.mode !== null && a.mode !== null)),
-  );
-  const b = rivals.find((s) => key(s) === second) ?? rivals[0];
+  const rivalsFor = (one: Side | undefined) =>
+    sides.filter(
+      (s) => one && s !== one && (s.model !== one.model || (s.mode !== null && one.mode !== null)),
+    );
+  // Until something is chosen, start with two that can be compared.
+  const start = useMemo(() => {
+    const meets = (one: Side) =>
+      rivalsFor(one).find((other) => MEASURES.some((m) => duel(workouts, one, other, m)));
+    const chosen = sides.find((s) => key(s) === first);
+    const one = chosen ?? sides.find((s) => meets(s)) ?? sides[0];
+    return { one, other: one && meets(one) };
+  }, [workouts, sides, first]);
+  const a = start.one;
+  const rivals = rivalsFor(a);
+  const b = rivals.find((s) => key(s) === second) ?? start.other ?? rivals[0];
   const rows = useMemo(
     () =>
       a && b
