@@ -1,6 +1,7 @@
 // The page itself: what is open, saving, and which tab is shown.
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Agreement } from './components/tabs/Agreement';
+import { wrongClocks } from './lib/timing/apart';
 import { ApartNotice } from './components/workout/ApartNotice';
 import { Battery } from './components/tabs/battery/Battery';
 import { ChannelChart, type View } from './components/shared/ChannelChart';
@@ -863,6 +864,7 @@ export function App() {
             {messages}
             <ApartNotice
               tracks={tracks}
+              clocks={wrongClocks(tracks, suggestionFor)}
               onOffsets={(o) => {
                 setTracks((all) => all.map((t) => (o.has(t.id) ? { ...t, offset: o.get(t.id)! } : t)));
                 setZoom(null);

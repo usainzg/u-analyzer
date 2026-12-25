@@ -70,7 +70,7 @@ Made from the first line of each file by `npm run format`, so change it there.
 
 | File | What it does |
 | --- | --- |
-| [ApartNotice.tsx](../src/components/workout/ApartNotice.tsx) | The notice when recordings share no time. |
+| [ApartNotice.tsx](../src/components/workout/ApartNotice.tsx) | The notice when clocks disagree or recordings share no time. |
 | [Report.tsx](../src/components/workout/Report.tsx) | The Share a report window. |
 | [TrackPanel.tsx](../src/components/workout/TrackPanel.tsx) | The card of one device, on the left: name, time shift, sensors and GPS mode. |
 
@@ -166,5 +166,6 @@ Made from the first line of each file by `npm run format`, so change it there.
 | [apart.ts](../src/lib/timing/apart.ts) | Recordings that share no time, and lining up their starts. |
 | [cursor.ts](../src/lib/timing/cursor.ts) | The moment under the pointer, shared by all charts and the map. |
 | [lag.ts](../src/lib/timing/lag.ts) | Tells a sensor that responds slowly from a clock that is wrong. |
+| [pauses.ts](../src/lib/timing/pauses.ts) | Finds the moments a device was paused, so that they do not count as lost signal. |
 | [series.ts](../src/lib/timing/series.ts) | Puts devices on one time axis for charts: gaps and smoothing. |
 | [suggestOffset.ts](../src/lib/timing/suggestOffset.ts) | Finds how far a device clock is off, by matching signals. |

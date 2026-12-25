@@ -122,6 +122,24 @@ function firmware(creators: FitRow[], devices: FitRow[]): string | null {
   return v ? (v / 100).toFixed(2) : null;
 }
 
+const TIMER = 0,
+  START = 0,
+  STOPS = [1, 4];
+
+/** From each stop of the timer to the next start. The last stop ends the workout. */
+function readPauses(events: FitRow[]): [number, number][] {
+  const out: [number, number][] = [];
+  let since: number | null = null;
+  for (const e of events) {
+    if (e[0] !== TIMER || Number.isNaN(time(e))) continue;
+    if (e[1] === START) {
+      if (since !== null && time(e) > since) out.push([since, time(e)]);
+      since = null;
+    } else if (STOPS.includes(Number(e[1]))) since ??= time(e);
+  }
+  return out;
+}
+
 export function parseFit(buffer: ArrayBuffer): Recording {
   if (!isFit(buffer)) throw new Error('This is not a valid FIT file.');
   const { rows, damaged } = readFit(buffer);
@@ -163,6 +181,7 @@ export function parseFit(buffer: ArrayBuffer): Recording {
     sport: SPORTS[Number(sport)] ?? null,
     sensors: readSensors(devices),
     firmware: firmware(all(MESSAGE.creator), devices),
+    pauses: readPauses(all(MESSAGE.event)),
     battery: readBattery(records, all(MESSAGE.battery), devices, all(MESSAGE.fileId)),
   });
 }

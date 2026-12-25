@@ -1,4 +1,5 @@
 // Where devices were worn, the test checklist, and how fair a comparison is.
+import { pausedDuring } from '../timing/pauses';
 import { readVerdicts } from '../gps/places';
 import { isSide, type Side, type Workout } from '../comparing/duel';
 import { hasGps } from '../gps/gps';
@@ -116,6 +117,21 @@ export function unevenness(tracks: Track[]): string[] {
       out.push(
         `${f.t.name} got its first position ${Math.round((f.at - first) / 60)} min after the first device. Results start at each device's own first position.`,
       );
+  const ends = tracks.map((t) => t.time[t.time.length - 1] + t.offset),
+    last = Math.max(...ends);
+  const early = tracks.flatMap((t, i) =>
+    last - ends[i] > LATE ? [`${t.name} (${Math.round((last - ends[i]) / 60)} min)`] : [],
+  );
+  if (early.length)
+    out.push(
+      `${listed(early)} stopped before the last device, so the end of the workout was not tested on all.`,
+    );
+  const paused = tracks.map((t) => ({ t, s: pausedDuring(t, -Infinity, Infinity) }));
+  const most = paused.filter(({ s }) => s > LATE);
+  if (most.length && most.length < tracks.length)
+    out.push(
+      `${listed(most.map(({ t, s }) => `${t.name} (${Math.round(s / 60)} min)`))} paused while others kept recording. Pauses do not count as lost signal, but those devices were not tested standing still.`,
+    );
   return out;
 }
 

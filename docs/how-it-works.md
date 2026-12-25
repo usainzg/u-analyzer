@@ -36,6 +36,9 @@ difference leaves out zero.
 - Samples are rounded to whole seconds.
 - Missing values are never filled in, and lines break where a recording has a gap.
 - Distance from a route or reference is measured sideways, so a small delay does not count as a position error.
+- A pause is not lost signal. FIT files say when the timer was stopped. In other files, a gap is a pause when the device
+  goes on at the same spot.
+- Turning around on a known route is fine: each way counts towards the distance covered.
 - Speed and distance are shown only when the file contains them.
 - Positions far from a known route are left out, because you were on the way there. Far is 200 m, or a tenth of a short
   route if you stay away for a minute.

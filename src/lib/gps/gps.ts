@@ -127,6 +127,7 @@ export interface GpsStats extends ErrorSummary {
   length: number;
   /** Track length against the reference device over the time both have GPS, in percent. */
   lengthPercent: number | null;
+  /** Between its own first and last position: starting late or stopping early is not a signal fault. */
   missing: { count: number; seconds: number };
 }
 
@@ -148,11 +149,13 @@ export function gpsStats(
   const shared: Span = a ? [Math.max(a[0], b[0]), Math.min(a[1], b[1])] : b;
   const length = pathLength(track, shared);
   const expected = reference ? pathLength(reference, shared) : 0;
+  const start = track.time[track.positions.findIndex(Boolean)] + track.offset,
+    end = track.time[track.positions.findLastIndex(Boolean)] + track.offset;
   return {
     ...errors,
     length,
     lengthPercent: expected > 100 ? (length / expected - 1) * 100 : null,
-    missing: missing(track, (i) => track.positions[i] !== null, [from, to]),
+    missing: missing(track, (i) => track.positions[i] !== null, [Math.max(from, start), Math.min(to, end)]),
   };
 }
 

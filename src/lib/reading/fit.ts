@@ -13,6 +13,7 @@ export const MESSAGE = {
   sport: 12,
   session: 18,
   record: 20,
+  event: 21,
   deviceInfo: 23,
   creator: 49,
   battery: 104,

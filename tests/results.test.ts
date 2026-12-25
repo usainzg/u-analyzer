@@ -356,7 +356,7 @@ describe('GPS score', () => {
     expect(b.scores[0].gps!.variation).toBeCloseTo(10, 1);
     expect(c.scores[0].gps!.missing).toEqual(['consistency']);
   });
-  it('measures length error, unless the device turned back', () => {
+  it('measures length error, also when the device turned back', () => {
     const route = { name: 'r', points: [at(0, 0), at(3000, 0)] };
     const run = (f: (i: number) => [number, number], n = 700, extra: Partial<Track> = {}) => {
       const t = track(n, { positions: seq(n).map(f), ...extra });
@@ -367,6 +367,6 @@ describe('GPS score', () => {
     expect(
       run((i) => at(i * 4, 0), 700, { channels: { distance: seq(700).map((i) => i * 0.0042) } }).ownDistance,
     ).toBeCloseTo(5, 1);
-    expect(run((i) => at((i < 350 ? i : 700 - i) * 4, 0)).length).toBeNull();
+    expect(run((i) => at((i < 350 ? i : 700 - i) * 4, 0)).length).toBeCloseTo(0, 3);
   });
 });
