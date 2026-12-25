@@ -72,6 +72,34 @@ button:disabled {
   color: var(--muted);
   font-size: 13px;
 }
+.results th .link {
+  padding: 0;
+  font: inherit;
+}
+.results th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 80px;
+}
+.results tbody th {
+  min-width: 112px;
+}
+.results tbody small {
+  display: block;
+  color: var(--muted);
+}
+.to-measure {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.to-measure .link {
+  padding: 0;
+  font: inherit;
+}
 .primary {
   background: var(--accent);
   color: var(--on-accent);

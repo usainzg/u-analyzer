@@ -15,6 +15,7 @@ import { Library } from './components/home/Library';
 import { Pace } from './components/tabs/Pace';
 import { PlanTest } from './components/home/PlanTest';
 import { Report } from './components/workout/Report';
+import { ResultsCard } from './components/tabs/ResultsCard';
 import { Summary } from './components/tabs/Summary';
 import { TrackPanel } from './components/workout/TrackPanel';
 import { withLegs } from './lib/timing/analysis';
@@ -949,6 +950,17 @@ export function App() {
                   </Suspense>
                 )}
                 <div className="stack">
+                  <ResultsCard
+                    key={workoutId}
+                    tracks={settled}
+                    setup={{ route, sections, lapLine, heartSlot, speedSlot }}
+                    workoutId={workoutId}
+                    library={library}
+                    weights={weights}
+                    pace={pace}
+                    theme={theme}
+                    onOpen={setTab}
+                  />
                   {channels.map((c) => (
                     <ChannelChart
                       key={c}
