@@ -37,6 +37,7 @@ Made from the first line of each file by `npm run format`, so change it there.
 | [AgreementPlot.tsx](../src/components/tabs/AgreementPlot.tsx) | The scatter chart in the Agreement tab. |
 | [Conditions.tsx](../src/components/tabs/Conditions.tsx) | The Conditions tab: where devices were worn, the checklist and notes. |
 | [Elevation.tsx](../src/components/tabs/Elevation.tsx) | The Elevation tab. |
+| [HeartEvents.tsx](../src/components/tabs/HeartEvents.tsx) | When heart rate went wrong, and the hard efforts, in the Heart rate tab. |
 | [HeartRate.tsx](../src/components/tabs/HeartRate.tsx) | The Heart rate tab. |
 | [LagCard.tsx](../src/components/tabs/LagCard.tsx) | Response delay, in the Agreement tab. |
 | [Pace.tsx](../src/components/tabs/Pace.tsx) | The Pace tab, called Speed for sports not done on foot. |
@@ -104,6 +105,7 @@ Made from the first line of each file by `npm run format`, so change it there.
 | [conditions.ts](../src/lib/measuring/conditions.ts) | Where devices were worn, the test checklist, and how fair a comparison is. |
 | [elevation.ts](../src/lib/measuring/elevation.ts) | Climb, drift and noise in elevation. |
 | [heart.ts](../src/lib/measuring/heart.ts) | Heart rate against a chosen reference. |
+| [heartEvents.ts](../src/lib/measuring/heartEvents.ts) | When heart rate went wrong and the likely reason, and how a device followed hard efforts. |
 | [measures.ts](../src/lib/measuring/measures.ts) | The list of everything compared between devices, such as typical error or battery use. |
 | [pace.ts](../src/lib/measuring/pace.ts) | How steady, prompt and accurate pace is. |
 | [results.ts](../src/lib/measuring/results.ts) | Runs every measurement for a workout. The results are saved with it. |

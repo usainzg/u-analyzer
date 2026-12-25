@@ -67,6 +67,7 @@ saying what it does, and [the file list](files.md) has them all.
 | GPS | `src/components/tabs/gps/GpsAccuracy.tsx` | `src/lib/gps/gps.ts`, `src/lib/gps/route.ts` |
 | Elevation | `src/components/tabs/Elevation.tsx` | `src/lib/measuring/elevation.ts` |
 | Heart rate | `src/components/tabs/HeartRate.tsx` | `src/lib/measuring/heart.ts` |
+| Heart rate: "When it went wrong" and "Hard efforts" | `src/components/tabs/HeartEvents.tsx` | `src/lib/measuring/heartEvents.ts` |
 | Pace | `src/components/tabs/Pace.tsx` | `src/lib/measuring/pace.ts` |
 | Battery | `src/components/tabs/battery/Battery.tsx` | `src/lib/measuring/battery.ts` |
 | Agreement | `src/components/tabs/Agreement.tsx` | `src/lib/timing/analysis.ts` |

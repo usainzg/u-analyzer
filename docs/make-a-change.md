@@ -114,6 +114,16 @@ Both are in `src/lib/gps/gpsScore.ts`:
 
 `ENOUGH` in `src/lib/comparing/duel.ts` is how many comparisons are needed.
 
+### Change what counts as a hard effort, or as wrong heart rate
+
+All in `src/lib/measuring/heartEvents.ts`:
+
+- `CLIMB` is how many bpm heart rate must climb within a minute, and `HARD` how high it must get.
+- `SHORTEST` is how many seconds an error must last to be listed.
+- `REASONS` holds the words for each likely reason.
+
+`CLIMB` and `HARD` change saved results, so raise `RESULTS_VERSION` as well (see "Change a calculation").
+
 ### Add a map background
 
 Add an entry to `BASEMAPS` in `src/lib/gps/basemaps.ts`. Check first that the provider allows it, and fill in `credit`.
