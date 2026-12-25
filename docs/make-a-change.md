@@ -124,6 +124,11 @@ All in `src/lib/measuring/heartEvents.ts`:
 
 `CLIMB` and `HARD` change saved results, so raise `RESULTS_VERSION` as well (see "Change a calculation").
 
+### Change the running track
+
+`KERB`, `WIDTH` and the 400 m in `src/lib/gps/oval.ts` are the official sizes. For an indoor track of 200 m, `KERB`,
+`straightFor`, `laneLength`, `SHORTEST` and `LONGEST` all have to change together.
+
 ### Add a map background
 
 Add an entry to `BASEMAPS` in `src/lib/gps/basemaps.ts`. Check first that the provider allows it, and fill in `credit`.

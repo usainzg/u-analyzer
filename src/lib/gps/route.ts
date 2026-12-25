@@ -27,6 +27,11 @@ export interface RouteMatch {
 export const MAX_ROUTE_POINTS = 50_000;
 /** Further away than this, the device is taken to be somewhere else, such as on the way to the start. */
 export const OFF_ROUTE = 200;
+/** On a short route, such as a running track, warming up next to it must not count. A tenth of its length is near. */
+export const nearRoute = (route: Route) =>
+  remember(route.points, 'near', [], () => Math.min(OFF_ROUTE, Math.max(30, routeLength(route) / 10)));
+/** Seconds away after which it was no GPS error, but the person being somewhere else. */
+const AWAY = 60;
 
 export const validPoint = (p: unknown): p is LatLon =>
   Array.isArray(p) &&
@@ -36,6 +41,11 @@ export const validPoint = (p: unknown): p is LatLon =>
   Math.abs(p[1]) <= 180;
 
 export const routeLength = (route: Route) => pathLengthOf(route.points);
+/** Metres once around, or null for a route that does not end where it starts. */
+export function lapLength({ points }: Route): number | null {
+  const closing = pathLengthOf([points[points.length - 1], points[0]]);
+  return points.length > 3 && closing < 50 ? pathLengthOf(points) + closing : null;
+}
 
 /** Metres from each fix to the route, or null without a fix or when off the route altogether. */
 export function routeDeviation(route: Route, track: Track): Values {
@@ -110,7 +120,31 @@ export function followRoute(route: Route, track: Track): (RouteMatch | null)[] {
   walk(route, track, (i, distance, right, along, advance, elevation) => {
     out[i] = { distance, side: right ? distance : -distance, along, advance, elevation };
   });
+  const near = nearRoute(route);
+  if (near < OFF_ROUTE) leaveOut(out, track, near);
   return out;
+}
+
+/** Removes long stretches away from the route, and any before first reaching it or after leaving it for good. */
+function leaveOut(matches: (RouteMatch | null)[], track: Track, near: number) {
+  let start: number | null = null,
+    reached = false;
+  const remove = (end: number) => {
+    matches.fill(null, start!, end);
+    const next = matches.findIndex((m, i) => i >= end && m !== null);
+    if (next >= 0) matches[next] = { ...matches[next]!, advance: null };
+  };
+  matches.forEach((m, i) => {
+    if (!track.positions[i]) return;
+    if (!m || m.distance > near) {
+      start ??= i;
+      return;
+    }
+    if (start !== null && (!reached || track.time[i] - track.time[start] >= AWAY)) remove(i);
+    start = null;
+    reached = true;
+  });
+  if (start !== null) remove(matches.length);
 }
 
 type Found = (

@@ -37,6 +37,10 @@ difference leaves out zero.
 - Missing values are never filled in, and lines break where a recording has a gap.
 - Distance from a route or reference is measured sideways, so a small delay does not count as a position error.
 - Speed and distance are shown only when the file contains them.
+- Positions far from a known route are left out, because you were on the way there. Far is 200 m, or a tenth of a short
+  route if you stay away for a minute.
+- A 400 m running track is placed where it fits the laps of all devices best, with the official size and lane lengths. An
+  error all devices share cannot be seen that way.
 - Whole battery percents leave doubt, so battery life always has a range.
 
 ## Staying fast

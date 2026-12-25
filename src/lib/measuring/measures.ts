@@ -80,6 +80,15 @@ export const MEASURES: Measure[] = [
     of: (r) => (r.route?.length == null ? null : Math.abs(r.route.length)),
   },
   {
+    key: 'counted',
+    group: 'gps',
+    label: 'Counted distance',
+    hint: 'error, %',
+    unit: '%',
+    digits: 1,
+    of: (r) => (r.route?.ownDistance == null ? null : Math.abs(r.route.ownDistance)),
+  },
+  {
     key: 'corners',
     group: 'gps',
     label: 'Corner error',

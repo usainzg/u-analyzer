@@ -1,8 +1,9 @@
 // Repeated laps.
 import { useMemo } from 'react';
-import { duration } from '../../../lib/shared/format';
+import { duration, signedValue } from '../../../lib/shared/format';
 import { summarise } from '../../../lib/gps/gps';
-import { MAX_LAPS, type Laps } from '../../../lib/gps/laps';
+import { countedLaps, MAX_LAPS, type Laps } from '../../../lib/gps/laps';
+import { lapLength, type Route } from '../../../lib/gps/route';
 import { repeatabilityOf } from '../../../lib/gps/routeResult';
 import type { Track, Values } from '../../../lib/shared/types';
 import type { View } from '../../shared/ChannelChart';
@@ -13,6 +14,7 @@ interface Props {
   tracks: Track[];
   errors: Map<Track, Values>;
   found: Laps | null;
+  route: Route | null;
   view: View;
   chosenLine: boolean;
   placing: boolean;
@@ -24,6 +26,7 @@ export function LapsCard({
   tracks,
   errors,
   found,
+  route,
   view,
   chosenLine,
   placing,
@@ -42,6 +45,29 @@ export function LapsCard({
       })),
     [tracks, errors, found],
   );
+
+  const counted = useMemo(
+    () => new Map(tracks.map((t) => [t, countedLaps(t, found?.laps ?? [])])),
+    [tracks, found],
+  );
+  const anyCounted = [...counted.values()].some((c) => c.some((v) => v !== null));
+  const average = (v: (number | null)[]) => {
+    const known = v.filter((x) => x !== null);
+    return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
+  };
+  // Only when the laps really are laps of the known route, not of a part of it.
+  const once = route && lapLength(route);
+  const lengths = rows.flatMap((r) => (r.result ? [r.result.averageLength] : []));
+  const real = once && lengths.some((l) => Math.abs(l / once - 1) < 0.15) ? once : null;
+  const length = (v: number | null) =>
+    v === null ? (
+      '–'
+    ) : (
+      <>
+        {v.toFixed(0)}
+        {real && <small>{signedValue((v / real - 1) * 100, 1)}%</small>}
+      </>
+    );
 
   return (
     <section className="card">
@@ -83,8 +109,13 @@ export function LapsCard({
                     95% within<small>m</small>
                   </th>
                   <th scope="col">
-                    Lap length<small>average, m</small>
+                    Lap length<small>by GPS, m</small>
                   </th>
+                  {anyCounted && (
+                    <th scope="col">
+                      Counted<small>by the device, m</small>
+                    </th>
+                  )}
                   <th scope="col">
                     Length varies by<small>longest minus shortest, m</small>
                   </th>
@@ -100,18 +131,25 @@ export function LapsCard({
                       <>
                         <td>{result.median.toFixed(1)}</td>
                         <td>{result.p95.toFixed(1)}</td>
-                        <td>{result.averageLength.toFixed(0)}</td>
+                        <td>{length(result.averageLength)}</td>
+                        {anyCounted && <td>{length(average(counted.get(track)!))}</td>}
                         <td>{result.spread.toFixed(0)}</td>
                       </>
                     ) : (
-                      <td colSpan={4}>Not enough positions</td>
+                      <td colSpan={anyCounted ? 5 : 4}>Not enough positions</td>
                     )}
                   </tr>
                 ))}
               </tbody>
             </table>
           </ResultTable>
+          {real && (
+            <p>
+              One lap of {route!.name} is <strong>{real.toFixed(0)} m</strong>.
+            </p>
+          )}
           <p className="muted note">
+            {anyCounted && 'Lengths are averages per lap. "Counted" is the distance shown on the device. '}
             Part of the variation is you taking a slightly different line each lap. Every device shares that,
             so compare devices with each other.
             {found!.skipped > 0 &&
