@@ -32,12 +32,21 @@ export function AgreementPlot({ title, data, slot, theme, unit, digits, describe
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<Pair | null>(null);
+  const [resets, setResets] = useState(0);
   const stats = useMemo(() => agreement(data), [data]);
 
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     observer.observe(canvas.current!.parentElement!);
     return () => observer.disconnect();
+  }, []);
+
+  // When the graphics driver resets, the browser empties every canvas, so draw it again.
+  useEffect(() => {
+    const el = canvas.current!,
+      again = () => setResets((n) => n + 1);
+    el.addEventListener('contextrestored', again);
+    return () => el.removeEventListener('contextrestored', again);
   }, []);
 
   const scale = useMemo(() => {
@@ -137,7 +146,7 @@ export function AgreementPlot({ title, data, slot, theme, unit, digits, describe
       c.fill();
       c.stroke();
     }
-  }, [scale, stats, data, slot, theme, digits, width, hover]);
+  }, [scale, stats, data, slot, theme, digits, width, hover, resets]);
 
   const find = (e: React.PointerEvent) => {
     if (!scale) return;
