@@ -42,6 +42,8 @@ export interface Recording {
   /** Accuracy the device claims for each position, in metres. */
   accuracy?: Values;
   firmware?: string | null;
+  /** When the timer was stopped and started again, if the file says so. */
+  pauses?: [from: number, to: number][];
 }
 
 export interface Track extends Recording {

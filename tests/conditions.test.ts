@@ -47,19 +47,20 @@ describe('one workout', () => {
     expect(unevenness([track('A', { wear: on('left') }), track('B', { wear: on('right') })])).toEqual([]);
     expect(unevenness([track('A', { mode: 'Dual-band' })])).toEqual([]);
   });
-  it('names shared wrists, other places, modes, slow recording and late starts', () => {
+  it('names shared wrists, other places, modes, slow recording, late starts and early stops', () => {
     const found = unevenness([
       track('A', { wear: on('left', 'hand'), mode: 'Dual-band' }),
       track('B', { wear: on('left', 'elbow'), mode: 'GPS only' }),
       track('C', { wear: on('bars'), mode: 'dual-band', time: [0, 5, 10, 15] }),
       track('D', { time: [200, 201, 202, 203] }),
     ]);
-    expect(found).toHaveLength(5);
+    expect(found).toHaveLength(6);
     expect(found[0]).toContain('A and B shared the left wrist');
     expect(found[1]).toContain('C (handlebar)');
     expect(found[2]).toContain('Dual-band'.toLowerCase());
     expect(found[3]).toContain('C (every 5 s)');
     expect(found[4]).toContain('D got its first position 3 min');
+    expect(found[5]).toContain('A (3 min), B (3 min) and C (3 min) stopped before');
   });
   it('uses the shifted clock for late starts', () => {
     expect(unevenness([track('A'), track('B', { time: [3600, 3601, 3602, 3603], offset: -3600 })])).toEqual(

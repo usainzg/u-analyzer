@@ -124,6 +124,12 @@ All in `src/lib/measuring/heartEvents.ts`:
 
 `CLIMB` and `HARD` change saved results, so raise `RESULTS_VERSION` as well (see "Change a calculation").
 
+### Change what counts as a pause, or as a wrong clock
+
+- `SAME_SPOT` and `CRAWL` in `src/lib/timing/pauses.ts` say how little a device may move during a gap for it to be a pause.
+  They change saved results, so raise `RESULTS_VERSION` as well (see "Change a calculation").
+- `CLOCK` in `src/lib/timing/apart.ts` is how many seconds a clock must be off before the app says so.
+
 ### Change the running track
 
 `KERB`, `WIDTH` and the 400 m in `src/lib/gps/oval.ts` are the official sizes. For an indoor track of 200 m, `KERB`,

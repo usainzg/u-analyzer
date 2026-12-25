@@ -16,7 +16,7 @@ import type { Track } from '../shared/types';
 import { marksOf } from './usage';
 
 /** Raise this whenever a calculation changes: saved workouts are then worked out again. */
-export const RESULTS_VERSION = 8;
+export const RESULTS_VERSION = 9;
 
 /** Everything measured about one device in one workout. A part is null when it could not be measured. */
 export interface DeviceResult extends Score {

@@ -30,10 +30,35 @@ export const lapsOf = (track: Track, line: LatLon | null): Laps | null =>
 export const repeatabilityOf = (track: Track, laps: Laps): Repeatability | null =>
   remember(track.positions, 'repeatability', [track.offset, laps], () => repeatability(track, laps.laps));
 
-/**
- * Recorded length against the ground really covered. Only stretches followed without a break count, and
- * none is judged if the device turned back, because then progress along the route is not the ground covered.
- */
+/** Going back less than this along the route is seen as wobble. */
+const TURN = 50;
+
+/** Metres covered along the route, from the progress between positions. Each way counts when someone turns around. */
+export function ground(steps: number[]): number {
+  let covered = 0,
+    at = 0,
+    turn = 0, // where this leg began
+    furthest = 0,
+    way = 0; // 1 forwards, -1 backwards, 0 not known yet
+  for (const step of steps) {
+    at += step;
+    if (!way) {
+      if (Math.abs(at) > TURN) {
+        way = Math.sign(at);
+        furthest = at;
+      }
+    } else if ((at - furthest) * way > 0) furthest = at;
+    else if (Math.abs(at - furthest) > TURN) {
+      covered += Math.abs(furthest - turn);
+      turn = furthest;
+      furthest = at;
+      way = -way;
+    }
+  }
+  return covered + Math.abs(at - turn);
+}
+
+/** Recorded length against the ground really covered. Only stretches followed without a break count. */
 export function lengthErrors(
   track: Track,
   matches: (RouteMatch | null)[],
@@ -43,26 +68,17 @@ export function lengthErrors(
     ownExpected = 0,
     own = 0;
   let run: number[] = [];
-  let turned = false;
   const finish = () => {
-    let at = 0,
-      high = 0,
-      low = 0;
-    for (const i of run.slice(1)) {
-      at += matches[i]!.advance!;
-      high = Math.max(high, at);
-      low = Math.min(low, at);
-      if (high - at > 50 && at - low > 50) turned = true;
-    }
-    if (Math.abs(at) >= 500) {
-      expected += Math.abs(at);
+    const covered = ground(run.slice(1).map((i) => matches[i]!.advance!));
+    if (covered >= 500) {
+      expected += covered;
       recorded += pathLengthOf(run.map((i) => track.positions[i] as LatLon));
       const distance = track.channels.distance;
       const a = run.find((i) => (distance?.[i] ?? null) !== null),
         b = [...run].reverse().find((i) => (distance?.[i] ?? null) !== null);
       // Its own distance must cover the same stretch.
       if (distance && a === run[0] && b === run[run.length - 1]) {
-        ownExpected += Math.abs(at);
+        ownExpected += covered;
         own += (distance[b!]! - distance[a!]!) * 1000;
       }
     }
@@ -78,8 +94,8 @@ export function lengthErrors(
   });
   finish();
   return {
-    length: expected && !turned ? (recorded / expected - 1) * 100 : null,
-    ownDistance: ownExpected && !turned ? (own / ownExpected - 1) * 100 : null,
+    length: expected ? (recorded / expected - 1) * 100 : null,
+    ownDistance: ownExpected ? (own / ownExpected - 1) * 100 : null,
   };
 }
 

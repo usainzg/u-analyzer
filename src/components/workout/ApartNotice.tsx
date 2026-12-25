@@ -1,19 +1,40 @@
-// The notice when recordings share no time.
-import { apart, otherDay, toStart } from '../../lib/timing/apart';
+// The notice when clocks disagree or recordings share no time.
+import { useState } from 'react';
+import { apart, howFar, otherDay, toStart, type ClockError } from '../../lib/timing/apart';
 import { listed } from '../../lib/measuring/conditions';
 import type { Track } from '../../lib/shared/types';
 
 export function ApartNotice({
   tracks,
+  clocks,
   onOffsets,
 }: {
   tracks: Track[];
+  clocks: ClockError[];
   onOffsets: (offsets: Map<string, number>) => void;
 }) {
+  const [ignored, setIgnored] = useState<string[]>([]);
   if (tracks.length < 2) return null;
   const away = apart(tracks),
     days = otherDay(tracks),
     names = (list: Track[]) => listed(list.map((t) => t.name));
+  const wrong = clocks.filter((c) => !ignored.includes(c.track.id));
+  if (wrong.length)
+    return (
+      <p className="warning apart" role="status">
+        <strong>
+          {wrong.length > 1 ? 'These clocks look wrong: ' : 'A clock looks wrong: '}
+          {listed(wrong.map((c) => `${c.track.name} is ${howFar(c.offset)} ${tracks[0].name}`))}.
+        </strong>{' '}
+        Until that is corrected, results compare different moments of the workout.{' '}
+        <button onClick={() => onOffsets(new Map(wrong.map((c) => [c.track.id, c.offset])))}>
+          {wrong.length > 1 ? 'Correct the clocks' : 'Correct the clock'}
+        </button>{' '}
+        <button className="quiet" onClick={() => setIgnored(tracks.map((t) => t.id))}>
+          Leave as it is
+        </button>
+      </p>
+    );
   if (away.length)
     return (
       <p className="warning apart" role="status">

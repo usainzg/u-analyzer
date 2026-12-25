@@ -1,4 +1,5 @@
 // Agreement between two devices, dropouts and the power curve.
+import { pausedDuring } from './pauses';
 import { chartData, gapLimit, type ChartData } from './series';
 import type { Channel, Track } from '../shared/types';
 
@@ -76,7 +77,7 @@ export function agreement(data: Pair[]): Agreement | null {
   };
 }
 
-/** Stretches inside the span where a device recorded nothing useful, including a late start or early stop. */
+/** Stretches inside the span where a device recorded nothing useful, including a late start or early stop, but not pauses. */
 export function missing(
   track: Track,
   has: (index: number) => boolean,
@@ -88,8 +89,11 @@ export function missing(
     seconds = 0;
   const check = (t: number) => {
     if (t - last > limit) {
-      count++;
-      seconds += Math.round(t - last);
+      const lost = t - last - pausedDuring(track, last, t);
+      if (lost > limit) {
+        count++;
+        seconds += Math.round(lost);
+      }
     }
     last = t;
   };

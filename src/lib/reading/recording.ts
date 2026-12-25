@@ -16,7 +16,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 export function buildRecording(
   samples: Sample[],
   meta: Pick<Recording, 'format' | 'device' | 'sport'> &
-    Partial<Pick<Recording, 'sensors' | 'battery' | 'firmware'>>,
+    Partial<Pick<Recording, 'sensors' | 'battery' | 'firmware' | 'pauses'>>,
 ): Recording {
   const bySecond = new Map<number, Sample>();
   for (const s of samples) {

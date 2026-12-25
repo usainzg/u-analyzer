@@ -63,6 +63,7 @@ saying what it does, and [the file list](files.md) has them all.
 | On the screen | File | Its calculations |
 | --- | --- | --- |
 | Device cards on the left | `src/components/workout/TrackPanel.tsx` | `src/lib/timing/suggestOffset.ts` |
+| Notice about a wrong clock, or recordings that share no time | `src/components/workout/ApartNotice.tsx` | `src/lib/timing/apart.ts` |
 | Overlay | `src/components/shared/ChannelChart.tsx` | `src/lib/timing/series.ts` |
 | Overlay: Results | `src/components/tabs/ResultsCard.tsx` | `src/lib/measuring/overview.ts` |
 | GPS | `src/components/tabs/gps/GpsAccuracy.tsx` | `src/lib/gps/gps.ts`, `src/lib/gps/route.ts` |
