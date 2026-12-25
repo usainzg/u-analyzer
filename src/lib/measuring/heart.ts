@@ -3,6 +3,17 @@ import { agreement, dropouts, pairs, type Span } from '../timing/analysis';
 import { responseLag } from '../timing/lag';
 import { timeBounds } from '../timing/series';
 import type { Track } from '../shared/types';
+import { remember } from '../shared/remember';
+import {
+  AROUND,
+  effortSummary,
+  followed,
+  followsCadence,
+  hardEfforts,
+  RISE,
+  type Effort,
+  type EffortSummary,
+} from './heartEvents';
 
 export interface HeartResult {
   /** Share of seconds within five beats of the reference, 0 to 1. */
@@ -19,6 +30,8 @@ export interface HeartResult {
   missing: number;
   /** Seconds in which it was wrong and matched the cadence instead. */
   cadence: number;
+  /** How it followed hard efforts. Null when there were none. */
+  efforts?: EffortSummary | null;
 }
 
 /** A strap or armband paired over radio: what it measures says nothing about the device that recorded it. */
@@ -36,9 +49,7 @@ export const sameSensor = (a: Track, b: Track) => {
   return key !== undefined && key === heartSensor(b)?.key;
 };
 
-const RISE = 8,
-  AROUND = 15,
-  ENOUGH = 30;
+const ENOUGH = 30;
 const average = (v: number[]) => (v.length >= ENOUGH ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
 /** Seconds spent far from the reference but close to the cadence, in stretches of half a minute or more. */
@@ -54,14 +65,7 @@ export function cadenceLock(
     start = null;
   };
   for (const p of data) {
-    const steps = cadence.get(p.time);
-    if (
-      steps === undefined ||
-      steps < 40 ||
-      Math.abs(p.value - steps) > 4 ||
-      Math.abs(p.value - p.reference) < 10
-    )
-      continue;
+    if (!followsCadence(p.value, p.reference, cadence.get(p.time))) continue;
     if (start === null || p.time - last > 5) {
       close();
       start = p.time;
@@ -71,6 +75,22 @@ export function cadenceLock(
   close();
   return total;
 }
+
+/** Cadence at each second, from the device itself or else from any other. */
+export function cadenceFor(track: Track, all: Track[]): Map<number, number> {
+  const source = track.channels.cadence ? track : all.find((t) => t.channels.cadence);
+  const cadence = new Map<number, number>();
+  source?.channels.cadence!.forEach((v, i) => {
+    if (v !== null) cadence.set(source.time[i] + source.offset, v);
+  });
+  return cadence;
+}
+
+/** Found once for all devices. */
+export const effortsOf = (reference: Track): Effort[] =>
+  remember(reference.positions, 'efforts', [reference.channels.heartRate, reference.offset], () =>
+    hardEfforts(reference),
+  );
 
 export function heartResult(reference: Track, track: Track, all: Track[]): HeartResult | null {
   const everything: Span = [-Infinity, Infinity];
@@ -86,11 +106,6 @@ export function heartResult(reference: Track, track: Track, all: Track[]): Heart
     if (before === undefined || after === undefined) continue;
     (Math.abs(after - before) >= RISE ? changing : steady).push(Math.abs(p.value - p.reference));
   }
-  const source = track.channels.cadence ? track : all.find((t) => t.channels.cadence);
-  const cadence = new Map<number, number>();
-  source?.channels.cadence!.forEach((v, i) => {
-    if (v !== null) cadence.set(source.time[i] + source.offset, v);
-  });
 
   const a = timeBounds([reference]),
     b = timeBounds([track]);
@@ -103,6 +118,7 @@ export function heartResult(reference: Track, track: Track, all: Track[]): Heart
     changing: average(changing),
     lag: responseLag(track, reference, 'heartRate', shared)?.seconds ?? null,
     missing: Math.min(1, dropouts(track, 'heartRate', shared).seconds / Math.max(1, shared[1] - shared[0])),
-    cadence: cadenceLock(data, cadence),
+    cadence: cadenceLock(data, cadenceFor(track, all)),
+    efforts: effortSummary(followed(effortsOf(reference), track)),
   };
 }
