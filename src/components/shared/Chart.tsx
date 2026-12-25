@@ -221,7 +221,11 @@ export function Chart(props: Props) {
     });
     const resize = new ResizeObserver(() => u.setSize({ width: el.clientWidth, height: HEIGHT }));
     resize.observe(el);
+    // When the graphics driver resets, the browser empties every canvas. Setting the size draws all of it again.
+    const restore = () => u.setSize({ width: el.clientWidth, height: HEIGHT });
+    u.ctx.canvas.addEventListener('contextrestored', restore);
     return () => {
+      u.ctx.canvas.removeEventListener('contextrestored', restore);
       stop();
       resize.disconnect();
       u.destroy();

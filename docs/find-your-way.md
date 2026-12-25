@@ -64,6 +64,7 @@ saying what it does, and [the file list](files.md) has them all.
 | --- | --- | --- |
 | Device cards on the left | `src/components/workout/TrackPanel.tsx` | `src/lib/timing/suggestOffset.ts` |
 | Overlay | `src/components/shared/ChannelChart.tsx` | `src/lib/timing/series.ts` |
+| Overlay: Results | `src/components/tabs/ResultsCard.tsx` | `src/lib/measuring/overview.ts` |
 | GPS | `src/components/tabs/gps/GpsAccuracy.tsx` | `src/lib/gps/gps.ts`, `src/lib/gps/route.ts` |
 | GPS: running track | `src/components/tabs/gps/RouteTools.tsx` | `src/lib/gps/oval.ts` |
 | Elevation | `src/components/tabs/Elevation.tsx` | `src/lib/measuring/elevation.ts` |

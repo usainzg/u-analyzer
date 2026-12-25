@@ -154,6 +154,11 @@ for themselves, which some files contain and the app already reads:
 For something not measured yet, calculate it in `measureWorkout` in `src/lib/measuring/results.ts` and add it to
 `DeviceResult` there.
 
+### Change what the Results card shows
+
+`LINES` in `src/lib/measuring/overview.ts` has one entry for each line, with the `key` of a measure in `MEASURES`. A second
+key is used when no device has a value for the first.
+
 ### Change a calculation
 
 Raise `RESULTS_VERSION` in `src/lib/measuring/results.ts` by one. Saved workouts keep their results, and this tells the app
