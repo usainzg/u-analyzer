@@ -58,6 +58,9 @@ export type WorkoutSummary = Pick<Workout, 'id' | 'name' | 'savedAt' | 'start'> 
   scores: DeviceResult[];
   route: Route | null;
   devices: string[];
+  /** Models of the devices chosen as reference by hand. */
+  heartDevice: string | null;
+  speedDevice: string | null;
   /** Its results come from an older version of the calculations. */
   outdated: boolean;
 };
@@ -176,10 +179,15 @@ export const signature = (w: Workout) =>
     w.notes ?? NO_NOTES,
     w.files.map((f) => [f.fileName, f.data.size, f.settings]),
   ]);
+function modelAt(files: SavedFile[], scores: DeviceResult[] | undefined, slot: number | null | undefined) {
+  const file = files.findIndex((f) => f.settings.slot === slot);
+  return file < 0 ? null : (scores?.[file]?.model ?? files[file].settings.name);
+}
+
 export async function listWorkouts(): Promise<WorkoutSummary[]> {
   const all = await run('readonly', (s) => s.getAll() as IDBRequest<Workout[]>);
   return all
-    .map(({ id, name, savedAt, start, files, scores, route, measured }) => ({
+    .map(({ id, name, savedAt, start, files, scores, route, measured, heartSlot, speedSlot }) => ({
       id,
       name,
       savedAt,
@@ -188,6 +196,8 @@ export async function listWorkouts(): Promise<WorkoutSummary[]> {
       scores: measured === RESULTS_VERSION ? (scores ?? []) : [],
       route: route ?? null,
       devices: files.map((f) => f.settings.name),
+      heartDevice: modelAt(files, scores, heartSlot),
+      speedDevice: modelAt(files, scores, speedSlot),
     }))
     .sort((a, b) => b.start - a.start);
 }

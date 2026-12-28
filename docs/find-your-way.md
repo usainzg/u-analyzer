@@ -66,6 +66,7 @@ saying what it does, and [the file list](files.md) has them all.
 | Notice about a wrong clock, or recordings that share no time | `src/components/workout/ApartNotice.tsx` | `src/lib/timing/apart.ts` |
 | Overlay | `src/components/shared/ChannelChart.tsx` | `src/lib/timing/series.ts` |
 | Overlay: Results | `src/components/tabs/ResultsCard.tsx` | `src/lib/measuring/overview.ts` |
+| Overlay: "Set up as before?" | `src/components/tabs/ResultsCard.tsx` | `src/lib/comparing/asBefore.ts` |
 | GPS | `src/components/tabs/gps/GpsAccuracy.tsx` | `src/lib/gps/gps.ts`, `src/lib/gps/route.ts` |
 | GPS: running track | `src/components/tabs/gps/RouteTools.tsx` | `src/lib/gps/oval.ts` |
 | Elevation | `src/components/tabs/Elevation.tsx` | `src/lib/measuring/elevation.ts` |
