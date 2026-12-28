@@ -962,6 +962,15 @@ export function App() {
                     pace={pace}
                     theme={theme}
                     onOpen={setTab}
+                    onAsBefore={({ route, heart, speed, modes }) => {
+                      if (route) setRoute(route);
+                      if (heart) setHeartSlot(heart.slot);
+                      if (speed) setSpeedSlot(speed.slot);
+                      const mode = new Map(modes.map((m) => [m.track.id, m.mode]));
+                      setTracks((all) =>
+                        all.map((t) => (mode.has(t.id) ? { ...t, mode: mode.get(t.id)! } : t)),
+                      );
+                    }}
                   />
                   {channels.map((c) => (
                     <ChannelChart

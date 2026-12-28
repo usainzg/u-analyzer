@@ -78,6 +78,7 @@ Made from the first line of each file by `npm run format`, so change it there.
 
 | File | What it does |
 | --- | --- |
+| [asBefore.ts](../src/lib/comparing/asBefore.ts) | Finds in earlier workouts how to set up this one: the same route, references and GPS modes. |
 | [duel.ts](../src/lib/comparing/duel.ts) | Two devices head to head, and whether a difference is clear. |
 | [scoreboard.ts](../src/lib/comparing/scoreboard.ts) | Averages for each device over all workouts. |
 

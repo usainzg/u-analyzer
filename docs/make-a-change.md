@@ -130,6 +130,10 @@ All in `src/lib/measuring/heartEvents.ts`:
   They change saved results, so raise `RESULTS_VERSION` as well (see "Change a calculation").
 - `CLOCK` in `src/lib/timing/apart.ts` is how many seconds a clock must be off before the app says so.
 
+### Change when a saved route is recognised
+
+`SHARE` and `CLOSE` in `src/lib/comparing/asBefore.ts`: how much of the workout must lie how close to the route.
+
 ### Change the running track
 
 `KERB`, `WIDTH` and the 400 m in `src/lib/gps/oval.ts` are the official sizes. For an indoor track of 200 m, `KERB`,

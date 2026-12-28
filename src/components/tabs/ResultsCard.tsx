@@ -1,5 +1,7 @@
 // The Results card in the Overlay tab: the main result of each topic, with links to the tabs behind them.
 import { useEffect, useMemo, useState } from 'react';
+import { asBefore, type AsBefore } from '../../lib/comparing/asBefore';
+import { listed } from '../../lib/measuring/conditions';
 import { withScores, type Weights } from '../../lib/gps/gpsScore';
 import { GROUPS, show, type Group } from '../../lib/measuring/measures';
 import { overview } from '../../lib/measuring/overview';
@@ -19,9 +21,20 @@ interface Props {
   pace: boolean;
   theme: Theme;
   onOpen: (tab: Group) => void;
+  onAsBefore: (found: AsBefore) => void;
 }
 
-export function ResultsCard({ tracks, setup, workoutId, library, weights, pace, theme, onOpen }: Props) {
+export function ResultsCard({
+  tracks,
+  setup,
+  workoutId,
+  library,
+  weights,
+  pace,
+  theme,
+  onOpen,
+  onAsBefore,
+}: Props) {
   const { route, sections, lapLine, heartSlot, speedSlot } = setup;
   const [measured, setMeasured] = useState<{ tracks: Track[]; results: DeviceResult[] } | null>(null);
   // Measuring takes a moment, so the charts come first, and a slider being dragged is waited for.
@@ -52,13 +65,29 @@ export function ResultsCard({ tracks, setup, workoutId, library, weights, pace, 
     return overview(measured!.tracks, all.at(-1)!.scores, { route, heartSlot, speedSlot });
   }, [measured, ready, library, workoutId, weights, route, heartSlot, speedSlot]);
 
+  const [declined, setDeclined] = useState(false);
+  const before = useMemo(
+    () =>
+      ready && !declined
+        ? asBefore(
+            tracks,
+            { route, heartSlot, speedSlot },
+            library.filter((w) => w.id !== workoutId),
+          )
+        : null,
+    [tracks, ready, declined, library, workoutId, route, heartSlot, speedSlot],
+  );
+  const missing = found?.missing.filter(
+    (m) => !(m.group === 'gps' && before?.route) && !(m.group === 'heart' && before?.heart),
+  );
+
   const name = (g: Group) => (g === 'pace' && !pace ? 'Speed' : GROUPS[g]);
   const link = (g: Group) => (
     <button className="link" onClick={() => onOpen(g)}>
       {name(g)}
     </button>
   );
-  if (found && !found.lines.length && !found.missing.length) return null;
+  if (found && !found.lines.length && !found.missing.length && !before) return null;
   return (
     <section className="card results">
       <header>
@@ -66,6 +95,35 @@ export function ResultsCard({ tracks, setup, workoutId, library, weights, pace, 
           Results <small>whole workout</small>
         </h2>
       </header>
+      {before && (
+        <div className="warning as-before" role="status">
+          <strong>Set up as before?</strong>
+          <ul>
+            {before.route && (
+              <li>
+                Known route: <b>{before.route.name}</b>, which these recordings follow
+              </li>
+            )}
+            {before.heart && (
+              <li>
+                Heart rate reference: <b>{before.heart.name}</b>
+              </li>
+            )}
+            {before.speed && (
+              <li>
+                {name('pace')} reference: <b>{before.speed.name}</b>
+              </li>
+            )}
+            {before.modes.length > 0 && (
+              <li>GPS mode: {listed(before.modes.map((m) => `${m.mode} on ${m.track.name}`))}</li>
+            )}
+          </ul>
+          <button onClick={() => onAsBefore(before)}>Use these</button>{' '}
+          <button className="quiet" onClick={() => setDeclined(true)}>
+            No, thanks
+          </button>
+        </div>
+      )}
       {!found && <p className="muted">Measuring…</p>}
       {found && found.lines.length > 0 && (
         <>
@@ -109,9 +167,9 @@ export function ResultsCard({ tracks, setup, workoutId, library, weights, pace, 
           )}
         </>
       )}
-      {found && found.missing.length > 0 && (
+      {missing && missing.length > 0 && (
         <ul className="to-measure">
-          {found.missing.map((m) => (
+          {missing.map((m) => (
             <li key={m.group}>
               To measure {link(m.group)}, {m.what}.
             </li>

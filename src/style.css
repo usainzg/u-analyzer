@@ -88,6 +88,14 @@ button:disabled {
   display: block;
   color: var(--muted);
 }
+.as-before {
+  margin: 0 0 12px;
+}
+.as-before ul {
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
 .to-measure {
   display: grid;
   gap: 4px;
